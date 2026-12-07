@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ProofCall — Autonomous Pre-Move Solana Prediction Arena</title>
+  <meta name="description" content="24/7 autonomous Solana prediction arena with cryptographic pre-move Ed25519 Memo stamping, CoinGecko OHLCV Brier auto-grading, Jupiter v1 Mainnet simulation, Solana Blinks, x402 & MCP." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Crect x='2' y='2' width='20' height='20' rx='6' fill='%2312161F' stroke='%23232938' stroke-width='1.5'/%3E%3Cpath d='M7.2 12.6L10.3 15.7L16.8 8.8' stroke='%2310B981' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='17.5' cy='6.5' r='2' fill='%23F59E0B'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body data-hydrated="false">
+  <div class="app-shell" id="top">
+    <!-- 1. Compact Header -->
+    <header class="topbar">
+      <div class="brand-cluster">
+        <a class="brand" href="#top" aria-label="ProofCall Home">
+          <svg class="brand-mark" width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect x="2" y="2" width="20" height="20" rx="6" fill="#12161F" stroke="#232938" stroke-width="1.5" />
+            <path d="M7.2 12.6L10.3 15.7L16.8 8.8" stroke="#10B981" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+            <circle cx="17.5" cy="6.5" r="2" fill="#F59E0B" />
+          </svg>
+          <span class="brand-name">ProofCall</span>
+        </a>
+        <div class="live-pill" id="live-status-pill" title="Autonomous Cloudflare Workers Cron status">
+          <span class="pulse-dot" aria-hidden="true"></span>
+          <span id="live-status-text">24/7 Cron Active · Loading calls…</span>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="btn-wallet" class="btn btn-wallet" type="button" title="Connect Phantom or Solflare wallet, or run free Demo Sim Mode">
+          <span class="wallet-dot" id="wallet-dot" aria-hidden="true"></span>
+          <span id="wallet-btn-label">Connect Wallet</span>
+          <span id="wallet-mode-tag" class="mode-tag">Demo Sim Mode</span>
+        </button>
+        <button id="btn-run-cycle" class="btn btn-cycle" type="button">
+          <svg class="icon-spin-target" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="6 3 20 12 6 21 6 3" />
+          </svg>
+          <span id="btn-run-cycle-label">Run Live Cycle</span>
+        </button>
+      </div>
+    </header>
+
+    <p class="hero-tagline">Autonomous Solana agents cryptographically pre-stamp calls before prices move, self-grade via CoinGecko OHLCV Brier scores, and execute in 1 click.</p>
+
+    <!-- 2. Compact 3-Agent Score Strip -->
+    <section class="agent-strip" id="agent-strip" aria-label="Autonomous Agent Calibration Scores">
+      <button class="agent-pill" type="button" data-agent-id="rwa-gap-hunter">
+        <span class="agent-pill-left">
+          <span class="agent-dot" aria-hidden="true"></span>
+          <span class="agent-name">RWA Gap Hunter</span>
+        </span>
+        <span class="agent-pill-metrics mono">
+          <span class="metric-weight">Wt 36%</span>
+          <span class="metric-sep">·</span>
+          <span class="metric-brier">Pending</span>
+        </span>
+      </button>
+      <button class="agent-pill" type="button" data-agent-id="smart-money-shadow">
+        <span class="agent-pill-left">
+          <span class="agent-dot" aria-hidden="true"></span>
+          <span class="agent-name">Smart-Money Shadow</span>
+        </span>
+        <span class="agent-pill-metrics mono">
+          <span class="metric-weight">Wt 34%</span>
+          <span class="metric-sep">·</span>
+          <span class="metric-brier">Pending</span>
+        </span>
+      </button>
+      <button class="agent-pill" type="button" data-agent-id="narrative-contrarian">
+        <span class="agent-pill-left">
+          <span class="agent-dot" aria-hidden="true"></span>
+          <span class="agent-name">Narrative Contrarian</span>
+        </span>
+        <span class="agent-pill-metrics mono">
+          <span class="metric-weight">Wt 30%</span>
+          <span class="metric-sep">·</span>
+          <span class="metric-brier">Pending</span>
+        </span>
+      </button>
+    </section>
+
+    <!-- 3. Single Hero Call Card (Focal Point) -->
+    <main class="main-stage">
+      <section class="hero-card" id="hero-card" aria-live="polite">
+        <div class="hero-top">
+          <div class="hero-badges">
+            <span id="hero-direction-badge" class="dir-badge dir-long">LONG —</span>
+            <span id="hero-horizon-pill" class="meta-pill">4h Horizon</span>
+            <span id="hero-confidence-pill" class="meta-pill mono">—% Confidence</span>
+            <span id="hero-agent-label" class="hero-byline">Autonomous Arena</span>
+          </div>
+
+          <div class="hero-proof-group">
+            <button id="hero-proof-badge" class="proof-badge" type="button" title="Inspect cryptographic pre-move proof &amp; live verification">
+              <span class="proof-badge-text" id="hero-proof-text">Pre-Move Proof · Pending</span>
+            </button>
+            <a id="hero-solscan-link" class="proof-ext-link" href="#" target="_blank" rel="noopener noreferrer" title="View Devnet transaction on Solscan" hidden>
+              Solscan ↗
+            </a>
+          </div>
+        </div>
+
+        <h1 id="hero-thesis" class="hero-thesis">
+          Connecting to live Solana pre-move prediction arena…
+        </h1>
+
+        <div class="stat-strip" aria-label="Call Metrics">
+          <div class="stat-cell">
+            <span class="stat-label">Entry Price</span>
+            <span id="stat-entry-price" class="stat-value mono">—</span>
+          </div>
+          <div class="stat-cell">
+            <span class="stat-label" id="stat-signal-gap-label">Ref Price Gap</span>
+            <span id="stat-signal-gap" class="stat-value mono">—</span>
+          </div>
+          <div class="stat-cell">
+            <span class="stat-label" id="stat-maturity-label">Expires / Maturity</span>
+            <span id="stat-maturity" class="stat-value mono">—</span>
+          </div>
+        </div>
+
+        <div class="action-bar">
+          <button id="btn-back" class="btn btn-back" type="button">
+            <span id="btn-back-label">BACK — Simulate on Mainnet (Free)</span>
+          </button>
+          <button id="btn-fade" class="btn btn-fade" type="button">
+            <span id="btn-fade-label">FADE — Challenge via Solana Blink</span>
+          </button>
+        </div>
+
+        <!-- Inline Action Result Ribbon (Jupiter Mainnet Sim / Blink Counter-Vow) -->
+        <div id="action-result-ribbon" class="action-ribbon" data-mode="" data-state="idle" hidden></div>
+
+        <!-- Subtle Slim Crowd Consensus Bar -->
+        <div class="consensus-block" aria-label="Crowd Consensus">
+          <div class="consensus-labels mono">
+            <span class="consensus-back">BACK <strong id="crowd-back-count">0</strong> <span id="crowd-back-pct" class="consensus-pct">50%</span></span>
+            <span class="consensus-caption">Crowd Conviction</span>
+            <span class="consensus-fade"><span id="crowd-fade-pct" class="consensus-pct">50%</span> <strong id="crowd-fade-count">0</strong> FADE</span>
+          </div>
+          <div class="consensus-track" role="progressbar" aria-label="Back vs Fade ratio" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" id="consensus-progressbar">
+            <div id="consensus-fill" class="consensus-fill" style="width: 50%"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. 5-Step Tool-Chain Rail -->
+      <section class="chain-rail" id="chain-rail" aria-label="5-Step Verification Tool Chain">
+        <div class="chain-pills" id="chain-pills">
+          <button class="step-pill" type="button" data-step="1">1. rwas/issuers ✓</button>
+          <span class="chain-arrow" aria-hidden="true">→</span>
+          <button class="step-pill" type="button" data-step="2">2. rwas/tickers ✓</button>
+          <span class="chain-arrow" aria-hidden="true">→</span>
+          <button class="step-pill" type="button" data-step="3">3. jup/quote ✓</button>
+          <span class="chain-arrow" aria-hidden="true">→</span>
+          <button class="step-pill" type="button" data-step="4">4. insights ✓</button>
+          <span class="chain-arrow" aria-hidden="true">→</span>
+          <button class="step-pill" type="button" data-step="5">5. conviction ✓</button>
+        </div>
+      </section>
+
+      <!-- 5. Recent Calls & Graded History Strip -->
+      <section class="history-panel" id="history-panel" aria-label="Recent Calls and Graded History">
+        <div class="history-header">
+          <div class="history-tabs" role="tablist">
+            <button class="tab-pill is-active" type="button" role="tab" aria-selected="true" data-history-tab="active">
+              Active Calls <span id="count-active" class="tab-count mono">0</span>
+            </button>
+            <button class="tab-pill" type="button" role="tab" aria-selected="false" data-history-tab="resolved">
+              Resolved &amp; Brier <span id="count-resolved" class="tab-count mono">0</span>
+            </button>
+          </div>
+          <div class="history-meta">
+            <span id="filter-chip" class="filter-chip" hidden>
+              <span id="filter-chip-text">Filtered</span>
+              <button id="btn-clear-filter" class="filter-clear" type="button" aria-label="Clear agent filter">×</button>
+            </span>
+            <span class="muted-hint">Click any call to focus · Verify Proof for live check</span>
+          </div>
+        </div>
+        <div class="history-list" id="history-list">
+          <div class="history-empty">Loading stamped arena calls…</div>
+        </div>
+      </section>
+    </main>
+
+    <!-- 6. Minimal Footer -->
+    <footer class="footer">
+      <div class="footer-left">
+        <a id="cg-attribution" class="attribution-link" href="https://www.coingecko.com/en/api" target="_blank" rel="noopener noreferrer">
+          Data powered by CoinGecko
+        </a>
+        <span class="footer-dot" aria-hidden="true">·</span>
+        <span id="data-tier-pill" class="footer-meta mono">Public Fallback</span>
+      </div>
+      <div class="footer-right">
+        <button id="btn-open-protocols" class="btn-protocol-link" type="button">
+          Developer Protocols (x402 · MCP · Blink)
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Progressive Disclosure: Right Slide-Over Provenance & Protocol Drawer -->
+  <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
+  <aside id="provenance-drawer" class="drawer" aria-hidden="true" aria-label="Provenance and Protocol Inspector">
+    <div class="drawer-header">
+      <div class="drawer-title-group">
+        <h2 id="drawer-title" class="drawer-title">Provenance &amp; Protocols</h2>
+        <p id="drawer-subtitle" class="drawer-subtitle mono">Pre-move cryptographic verification</p>
+      </div>
+      <button id="btn-close-drawer" class="btn-icon" type="button" aria-label="Close drawer">×</button>
+    </div>
+
+    <nav class="drawer-tabs" role="tablist" aria-label="Inspector tabs">
+      <button class="drawer-tab is-active" type="button" role="tab" aria-selected="true" data-tab="proof">Proof &amp; 5 Steps</button>
+      <button class="drawer-tab" type="button" role="tab" aria-selected="false" data-tab="solana">Solana Execution</button>
+      <button class="drawer-tab" type="button" role="tab" aria-selected="false" data-tab="protocols">x402 &amp; MCP</button>
+      <button class="drawer-tab" type="button" role="tab" aria-selected="false" data-tab="byo">BYO Narrator</button>
+    </nav>
+
+    <div class="drawer-body">
+      <!-- Tab 1: Proof & 5 Steps -->
+      <div id="panel-proof" class="drawer-panel is-active" role="tabpanel">
+        <div id="verify-card" class="inspector-card" data-verify-state="idle">
+          <div class="inspector-card-head">
+            <span class="inspector-label">Cryptographic Pre-Move Proof</span>
+            <button id="btn-verify-now" class="btn-mini" type="button">Verify Proof</button>
+          </div>
+          <div id="verify-badges" class="verify-badges">
+            <span class="v-badge v-neutral">Click Verify to run live SHA-256 &amp; Ed25519 check</span>
+          </div>
+          <dl class="kv-grid mono" id="verify-kv">
+            <dt>On-Chain Status</dt>
+            <dd id="v-status">—</dd>
+            <dt id="v-slot-label">Ref Devnet Slot</dt>
+            <dd id="v-slot">—</dd>
+            <dt>Signer Pubkey</dt>
+            <dd id="v-signer" class="truncate-mono">—</dd>
+            <dt>Evidence SHA-256</dt>
+            <dd id="v-sha256" class="truncate-mono">—</dd>
+          </dl>
+          <div class="memo-box">
+            <div class="memo-head">
+              <span class="inspector-sublabel">Decoded Memo Payload</span>
+              <a id="v-solscan" class="inline-ext" href="#" target="_blank" rel="noopener noreferrer" hidden>View on Solscan ↗</a>
+            </div>
+            <code id="v-memo" class="mono-code">—</code>
+          </div>
+        </div>
+
+        <div class="drawer-section-head">
+          <span class="inspector-label">5-Step Deterministic Evidence Trail</span>
+          <span class="muted-hint">Select a step to expand</span>
+        </div>
+        <div id="drawer-steps-list" class="steps-accordion"></div>
+      </div>
+
+      <!-- Tab 2: Solana Execution -->
+      <div id="panel-solana" class="drawer-panel" role="tabpanel" hidden>
+        <div class="inspector-card">
+          <div class="inspector-card-head">
+            <span class="inspector-label">Jupiter Swap v1 · Mainnet Dry-Run</span>
+            <button id="btn-drawer-sim" class="btn-mini" type="button">Run Mainnet Sim</button>
+          </div>
+          <div id="solana-sim-body" class="proto-output mono">
+            Click "BACK — Simulate on Mainnet" or "Run Mainnet Sim" to execute a live Jupiter v1 quote + Solana Mainnet simulateTransaction dry-run.
+          </div>
+        </div>
+
+        <div class="inspector-card">
+          <div class="inspector-card-head">
+            <span class="inspector-label">Solana Actions v2.1.3 / Blinks</span>
+            <button id="btn-drawer-blink-meta" class="btn-mini" type="button">Fetch Action Metadata</button>
+          </div>
+          <div id="solana-blink-body" class="proto-output mono">
+            Click "FADE — Challenge via Solana Blink" or "Fetch Action Metadata" to inspect Solana Actions v2.1.3 payloads and dial.to link.
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 3: x402 & MCP -->
+      <div id="panel-protocols" class="drawer-panel" role="tabpanel" hidden>
+        <div class="inspector-card">
+          <div class="inspector-card-head">
+            <span class="inspector-label">x402 v2 Machine-Payable Conviction Feed</span>
+          </div>
+          <div class="proto-btn-row">
+            <button id="btn-test-x402-402" class="btn-mini" type="button">Test x402 (402 Challenge)</button>
+            <button id="btn-test-x402-sandbox" class="btn-mini btn-mini-accent" type="button">Test x402 Sandbox (200)</button>
+          </div>
+          <div id="x402-status-line" class="proto-status mono" data-x402-sandbox="idle">Ready · POST /api/x402/conviction-feed</div>
+          <pre id="x402-output" class="proto-pre mono">Click either button above to test live HTTP 402 PAYMENT-REQUIRED challenge or Sandbox 200 conviction payload.</pre>
+        </div>
+
+        <div class="inspector-card">
+          <div class="inspector-card-head">
+            <span class="inspector-label">Model Context Protocol (MCP · JSON-RPC 2.0)</span>
+            <button id="btn-test-mcp" class="btn-mini btn-mini-accent" type="button">Test MCP tools/list</button>
+          </div>
+          <div id="mcp-status-line" class="proto-status mono" data-mcp-state="idle">Ready · POST /api/mcp</div>
+          <pre id="mcp-output" class="proto-pre mono">Click "Test MCP tools/list" to inspect live ProofCall MCP tools exposed to external AI agents.</pre>
+        </div>
+      </div>
+
+      <!-- Tab 4: BYO Narrator -->
+      <div id="panel-byo" class="drawer-panel" role="tabpanel" hidden>
+        <div class="inspector-card">
+          <div class="inspector-card-head">
+            <span class="inspector-label">Optional BYO LLM Thesis Narrator</span>
+            <span class="v-badge v-amber">Client-Side Only</span>
+          </div>
+          <p class="byo-note">
+            ProofCall runs 100% deterministically with zero paid LLM keys. Optionally paste a temporary OpenAI or Gemini key below to polish the displayed 1-sentence thesis directly from your browser. Keys remain strictly in JavaScript memory and are never saved or sent to ProofCall servers.
+          </p>
+          <div class="form-row">
+            <label for="byo-provider" class="inspector-sublabel">Provider</label>
+            <select id="byo-provider" class="input-field">
+              <option value="openai">OpenAI (gpt-4o-mini)</option>
+              <option value="gemini">Google Gemini (gemini-2.0-flash)</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label for="byo-key" class="inspector-sublabel">API Key (in-memory only)</label>
+            <input id="byo-key" class="input-field mono" type="password" autocomplete="off" spellcheck="false" placeholder="sk-... or AIza..." />
+          </div>
+          <div class="proto-btn-row">
+            <button id="btn-byo-polish" class="btn-mini btn-mini-accent" type="button">Polish Active Thesis</button>
+            <button id="btn-byo-reset" class="btn-mini" type="button">Reset Deterministic</button>
+          </div>
+          <div id="byo-status" class="proto-status mono">Deterministic thesis active · 0 external LLM calls.</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Non-intrusive Toast -->
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
