@@ -88,6 +88,10 @@
     <p class="hero-tagline">Autonomous Solana agents cryptographically pre-stamp calls before prices move, self-grade via CoinGecko OHLCV Brier scores, and execute in 1 click.</p>
 
     <!-- 2. Compact 3-Agent Score Strip -->
+    <div class="strip-caption">
+      <span class="strip-title">Autonomous Agent Calibration</span>
+      <span class="strip-hint">Weights sum to 100% · Brier score: lower = better</span>
+    </div>
     <section class="agent-strip" id="agent-strip" aria-label="Autonomous Agent Calibration Scores">
       <button class="agent-pill" type="button" data-agent-id="rwa-gap-hunter">
         <span class="agent-pill-left">
@@ -184,7 +188,7 @@
             <span class="consensus-fade"><span id="crowd-fade-pct" class="consensus-pct">50%</span> <strong id="crowd-fade-count">0</strong> FADE</span>
           </div>
           <div class="consensus-track" role="progressbar" aria-label="Back vs Fade ratio" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" id="consensus-progressbar">
-            <div id="consensus-fill" class="consensus-fill" style="width: 50%"></div>
+            <div id="consensus-fill" class="consensus-fill" style="transform: scaleX(0.5)"></div>
           </div>
         </div>
       </section>
@@ -220,7 +224,7 @@
               <span id="filter-chip-text">Filtered</span>
               <button id="btn-clear-filter" class="filter-clear" type="button" aria-label="Clear agent filter">×</button>
             </span>
-            <span class="muted-hint">Click any call to focus · Verify Proof for live check</span>
+            <span id="history-count-hint" class="muted-hint">Click any call to focus · Scroll list for more</span>
           </div>
         </div>
         <div class="history-list" id="history-list">
@@ -258,10 +262,10 @@
     </div>
 
     <nav class="drawer-tabs" role="tablist" aria-label="Inspector tabs">
-      <button class="drawer-tab is-active" type="button" role="tab" aria-selected="true" data-tab="proof">Proof &amp; 5 Steps</button>
-      <button class="drawer-tab" type="button" role="tab" aria-selected="false" data-tab="solana">Solana Execution</button>
-      <button class="drawer-tab" type="button" role="tab" aria-selected="false" data-tab="protocols">x402 &amp; MCP</button>
-      <button class="drawer-tab" type="button" role="tab" aria-selected="false" data-tab="byo">BYO Narrator</button>
+      <button class="drawer-tab is-active" type="button" role="tab" aria-selected="true" data-tab="proof">Proof &amp; Steps</button>
+      <button class="drawer-tab" type="button" role="tab" aria-selected="false" data-tab="solana">Solana Sim</button>
+      <button class="drawer-tab" type="button" role="tab" aria-selected="false" data-tab="protocols">Protocols</button>
+      <button class="drawer-tab" type="button" role="tab" aria-selected="false" data-tab="byo">Narrator</button>
     </nav>
 
     <div class="drawer-body">
@@ -276,10 +280,12 @@
             <span class="v-badge v-neutral">Click Verify to run live SHA-256 &amp; Ed25519 check</span>
           </div>
           <dl class="kv-grid mono" id="verify-kv">
-            <dt>On-Chain Status</dt>
+            <dt>Proof Status</dt>
             <dd id="v-status">-</dd>
             <dt id="v-slot-label">Ref Devnet Slot</dt>
             <dd id="v-slot">-</dd>
+            <dt>Devnet Broadcast</dt>
+            <dd id="v-broadcast">-</dd>
             <dt>Signer Pubkey</dt>
             <dd id="v-signer" class="truncate-mono">-</dd>
             <dt>Evidence SHA-256</dt>
@@ -345,6 +351,18 @@
           </div>
           <div id="mcp-status-line" class="proto-status mono" data-mcp-state="idle">Ready · POST /api/mcp</div>
           <pre id="mcp-output" class="proto-pre mono">Click “Test MCP tools/list” to inspect live ProofCall MCP tools exposed to external AI agents.</pre>
+        </div>
+
+        <div class="inspector-card">
+          <div class="inspector-card-head">
+            <span class="inspector-label">Solana Actions v2.1.3 / Live Blink URL</span>
+          </div>
+          <div id="proto-blink-status" class="proto-status mono">Ready · GET / POST /api/actions/call/:id</div>
+          <pre id="proto-blink-snippet" class="proto-pre mono">Select a call to generate its live Solana Blink action URL.</pre>
+          <div class="proto-btn-row">
+            <button id="btn-copy-proto-blink" class="btn-mini" type="button">Copy Blink URL</button>
+            <a id="link-open-proto-blink" class="btn-mini btn-mini-accent" href="https://dial.to/" target="_blank" rel="noopener noreferrer">Open on dial.to ↗</a>
+          </div>
         </div>
       </div>
 

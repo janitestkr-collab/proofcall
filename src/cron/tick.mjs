@@ -101,7 +101,7 @@ export async function runAutonomousTick({
   const kvWritesBefore = store.getWriteCount ? store.getWriteCount() : 0;
 
   const { arena, calls, calibration } = await store.loadAll();
-  const resolvedCalls = [];
+  const newlyResolvedCalls = [];
   const resolveErrors = [];
   let rebroadcastCount = 0;
   let newCall = null;
@@ -177,7 +177,7 @@ export async function runAutonomousTick({
       call.resolveProof = resolveProof;
 
       applyResolutionToCalibration(calibration, call, resolution);
-      resolvedCalls.push(call);
+      newlyResolvedCalls.push(call);
     } catch (err) {
       resolveErrors.push({ callId: call.id, error: err?.message || 'OHLCV resolve error' });
     }
@@ -246,11 +246,17 @@ export async function runAutonomousTick({
   }
 
   if (shouldRunAgent) {
+    const openSymbolsForAgent = new Set(
+      calls
+        .filter((c) => c && c.status === 'OPEN' && c.agentId === chosenAgentId && c.symbol)
+        .map((c) => String(c.symbol).toUpperCase())
+    );
     newCall = await runAgentPipeline({
       agentId: chosenAgentId,
       cgClient: client,
       jupiterQuoteFn,
       calibrationState: calibration,
+      activeSymbols: openSymbolsForAgent,
       nowIso,
     });
 
@@ -328,13 +334,16 @@ export async function runAutonomousTick({
   const leaderboard = rankAgents(calibration);
   const heroCall = pickHeroCall(trimmedCalls);
 
+  const openCalls = trimmedCalls.filter((c) => c && c.status !== 'RESOLVED' && !c.resolution);
+  const allResolvedCalls = trimmedCalls.filter((c) => c && (c.status === 'RESOLVED' || Boolean(c.resolution)));
+
   const tickSummary = {
     tickAt: nowIso,
     totalTicks: arena.totalTicks,
     selectedAgentId: newCall ? newCall.agentId : null,
     newCallId: newCall ? newCall.id : null,
-    resolvedCount: resolvedCalls.length,
-    resolvedIds: resolvedCalls.map((c) => c.id),
+    resolvedCount: newlyResolvedCalls.length,
+    resolvedIds: newlyResolvedCalls.map((c) => c.id),
     resolveErrors,
     rebroadcastCount,
     skippedReason,
@@ -350,10 +359,12 @@ export async function runAutonomousTick({
     tickSummary,
     arena,
     calls: trimmedCalls,
+    openCalls,
     calibration,
     leaderboard,
     newCall,
-    resolvedCalls,
+    newlyResolvedCalls,
+    resolvedCalls: allResolvedCalls,
     heroCall,
   };
 }

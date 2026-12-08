@@ -152,6 +152,26 @@ export function recordNewCallInCalibration(calibrationState, call) {
   return calibrationState;
 }
 
+function allocateNormalizedWeightPcts(entries, totalWeight) {
+  if (!Array.isArray(entries) || entries.length === 0) return [];
+  const safeTotal = Number(totalWeight) > 0 ? Number(totalWeight) : 0;
+  if (safeTotal <= 0) {
+    const base = Math.floor(100 / entries.length);
+    const rem = 100 - base * entries.length;
+    return entries.map((_, idx) => base + (idx < rem ? 1 : 0));
+  }
+  const exact = entries.map((e) => ((Number(e.weight) || 0) / safeTotal) * 100);
+  const floors = exact.map((v) => Math.floor(v));
+  const remaining = 100 - floors.reduce((sum, v) => sum + v, 0);
+  const order = exact
+    .map((v, idx) => ({ idx, frac: v - floors[idx] }))
+    .sort((a, b) => (b.frac !== a.frac ? b.frac - a.frac : a.idx - b.idx));
+  for (let i = 0; i < remaining; i += 1) {
+    floors[order[i % order.length].idx] += 1;
+  }
+  return floors;
+}
+
 export function rankAgents(calibrationState) {
   const agentsMap = calibrationState?.agents || createInitialCalibrationState().agents;
   const orderIndex = new Map(AGENTS.map((a, idx) => [a.id, idx]));
@@ -179,9 +199,12 @@ export function rankAgents(calibrationState) {
     return (orderIndex.get(a.agentId) ?? 99) - (orderIndex.get(b.agentId) ?? 99);
   });
 
+  const weightPcts = allocateNormalizedWeightPcts(entries, totalWeight);
+
   return entries.map((entry, idx) => ({
     ...entry,
     rank: idx + 1,
     weightShare: Number(((Number(entry.weight) || 0) / totalWeight).toFixed(4)),
+    weightPct: weightPcts[idx],
   }));
 }

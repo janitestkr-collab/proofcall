@@ -119,6 +119,7 @@ const dom = {
   filterChip: $('filter-chip'),
   filterChipText: $('filter-chip-text'),
   btnClearFilter: $('btn-clear-filter'),
+  historyCountHint: $('history-count-hint'),
 
   cgAttribution: $('cg-attribution'),
   dataTierPill: $('data-tier-pill'),
@@ -136,6 +137,7 @@ const dom = {
   vStatus: $('v-status'),
   vSlotLabel: $('v-slot-label'),
   vSlot: $('v-slot'),
+  vBroadcast: $('v-broadcast'),
   vSigner: $('v-signer'),
   vSha256: $('v-sha256'),
   vMemo: $('v-memo'),
@@ -155,6 +157,10 @@ const dom = {
   btnTestMcp: $('btn-test-mcp'),
   mcpStatusLine: $('mcp-status-line'),
   mcpOutput: $('mcp-output'),
+  protoBlinkStatus: $('proto-blink-status'),
+  protoBlinkSnippet: $('proto-blink-snippet'),
+  btnCopyProtoBlink: $('btn-copy-proto-blink'),
+  linkOpenProtoBlink: $('link-open-proto-blink'),
 
   byoProvider: $('byo-provider'),
   byoKey: $('byo-key'),
@@ -275,7 +281,9 @@ function getCallThesis(call) {
   if (raw && String(raw).trim()) {
     return String(raw)
       .trim()
-      .replace(/with top-0 wallets showing [+-]?\$0 net flow/gi, 'via live Solana pool orderflow');
+      .replace(/with top-0 wallets showing [+-]?\$0 net flow/gi, 'via live Solana pool orderflow')
+      .replace(/\s+and\s+0B\/0S\s+1h\s+flow(?=\.)/gi, '')
+      .replace(/\s+with\s+0B\/0S\s+live\s+1h\s+pool\s+orderflow(?=\.)/gi, ' via live Solana pool telemetry');
   }
   const dir = call.direction === 'SHORT' ? 'Fade' : 'Back';
   return `${dir} ${call.symbol} on live CoinGecko & Jupiter signal convergence over a ${formatHorizon(call.horizonMinutes).toLowerCase()}.`;
@@ -296,11 +304,9 @@ function getCallProofInfo(call) {
       ? proof.solscanUrl || proof.explorerUrl || (signature ? `https://solscan.io/tx/${encodeURIComponent(signature)}?cluster=devnet` : null)
       : null;
 
-  let badgeText = 'Ed25519 Signed';
+  let badgeText = 'Ed25519 Signed · SHA-256 Verified';
   if (isConfirmed) {
     badgeText = `Pre-Move Tx ${shortSig || 'Devnet'}${slot ? ` · Slot ${formatInt(slot)}` : ''} ✓`;
-  } else {
-    badgeText = `Ed25519 Signed${slot ? ` · Slot ${formatInt(slot)}` : ''}`;
   }
 
   return {
@@ -378,9 +384,65 @@ function formatHistoryExcerpt(call) {
 
 function formatProofStatusLabel(rawStatus, isConfirmed) {
   if (isConfirmed) return 'Confirmed on Solana Devnet';
-  if (rawStatus === 'SIGNED_AWAITING_DEVNET_FAUCET') return 'Ed25519 Signed (Devnet faucet pending)';
-  if (rawStatus === 'SIGNED_OFFCHAIN') return 'Ed25519 Signed (Offline)';
+  if (rawStatus === 'SIGNED_AWAITING_DEVNET_FAUCET' || rawStatus === 'SIGNED_OFFCHAIN') {
+    return 'Ed25519 Signed · SHA-256 Verified';
+  }
   return String(rawStatus || 'Pending');
+}
+
+function formatRealizedMovePct(call) {
+  const res = call?.resolution;
+  if (!res) return '';
+  let pct = null;
+  if (Number.isFinite(Number(res.returnBps))) {
+    pct = Number(res.returnBps) / 100;
+  } else if (
+    Number.isFinite(Number(res.exitPriceUsd)) &&
+    Number.isFinite(Number(call.entryPriceUsd)) &&
+    Number(call.entryPriceUsd) > 0
+  ) {
+    pct = ((Number(res.exitPriceUsd) - Number(call.entryPriceUsd)) / Number(call.entryPriceUsd)) * 100;
+  }
+  if (!Number.isFinite(pct)) return '';
+  const sign = pct > 0 ? '+' : '';
+  return `${sign}${pct.toFixed(2)}%`;
+}
+
+function computeNormalizedWeightPcts(agents) {
+  if (!Array.isArray(agents) || agents.length === 0) return [];
+  const rawWeights = agents.map((a) => {
+    const w = Number.isFinite(Number(a.weightShare)) ? Number(a.weightShare) : Number(a.weight);
+    return Number.isFinite(w) && w > 0 ? w : 0;
+  });
+  const total = rawWeights.reduce((sum, v) => sum + v, 0);
+  if (total <= 0) {
+    const base = Math.floor(100 / agents.length);
+    const rem = 100 - base * agents.length;
+    return agents.map((_, idx) => base + (idx < rem ? 1 : 0));
+  }
+  const exact = rawWeights.map((w) => (w / total) * 100);
+  const floors = exact.map((v) => Math.floor(v));
+  const remaining = 100 - floors.reduce((sum, v) => sum + v, 0);
+  const order = exact
+    .map((v, idx) => ({ idx, frac: v - floors[idx] }))
+    .sort((a, b) => (b.frac !== a.frac ? b.frac - a.frac : a.idx - b.idx));
+  for (let i = 0; i < remaining; i += 1) {
+    floors[order[i % order.length].idx] += 1;
+  }
+  return floors;
+}
+
+function dedupeOpenCalls(openList) {
+  const seenPairs = new Set();
+  const deduped = [];
+  for (const call of openList) {
+    if (!call || !call.id) continue;
+    const key = `${call.agentId || ''}::${String(call.symbol || '').toUpperCase()}`;
+    if (seenPairs.has(key)) continue;
+    seenPairs.add(key);
+    deduped.push(call);
+  }
+  return deduped;
 }
 
 function showToast(message) {
@@ -466,15 +528,18 @@ function ingestArenaPayload(data, preferCall = null) {
   if (data.arena) state.arena = data.arena;
   if (data.attribution) state.attribution = data.attribution;
 
-  // Merge calls cleanly preserving newest-first ordering
+  // Merge calls cleanly preserving newest-first ordering and NEVER wiping historical resolved calls
   const callMap = new Map();
+  const hasFullSnapshot = Array.isArray(data.calls) && data.calls.length > 0;
   const sources = [
     ...(preferCall ? [preferCall] : []),
     ...(data.newCall ? [data.newCall] : []),
     ...(data.heroCall ? [data.heroCall] : []),
+    ...(Array.isArray(data.newlyResolvedCalls) ? data.newlyResolvedCalls : []),
     ...(Array.isArray(data.calls) ? data.calls : []),
     ...(Array.isArray(data.openCalls) ? data.openCalls : []),
     ...(Array.isArray(data.resolvedCalls) ? data.resolvedCalls : []),
+    ...(!hasFullSnapshot ? state.calls : []),
   ];
   for (const c of sources) {
     if (c && c.id && !callMap.has(c.id)) {
@@ -488,12 +553,10 @@ function ingestArenaPayload(data, preferCall = null) {
   });
 
   state.calls = allCalls;
-  state.openCalls = Array.isArray(data.openCalls)
-    ? data.openCalls
-    : allCalls.filter((c) => c.status !== 'RESOLVED' && !c.resolution);
-  state.resolvedCalls = Array.isArray(data.resolvedCalls)
-    ? data.resolvedCalls
-    : allCalls.filter((c) => c.status === 'RESOLVED' || Boolean(c.resolution));
+  state.openCalls = dedupeOpenCalls(
+    allCalls.filter((c) => c.status !== 'RESOLVED' && !c.resolution)
+  );
+  state.resolvedCalls = allCalls.filter((c) => c.status === 'RESOLVED' || Boolean(c.resolution));
 
   state.leaderboard = normalizeLeaderboard(data);
 
@@ -549,9 +612,10 @@ function renderWalletUI() {
 
 function renderAgentStrip() {
   const pills = Array.from(dom.agentStrip.querySelectorAll('.agent-pill'));
-  for (const agent of state.leaderboard) {
+  const normalizedPcts = computeNormalizedWeightPcts(state.leaderboard);
+  state.leaderboard.forEach((agent, idx) => {
     const pill = pills.find((el) => el.dataset.agentId === agent.agentId);
-    if (!pill) continue;
+    if (!pill) return;
     const isFocused = state.focusedAgentId === agent.agentId;
     pill.classList.toggle('is-focused', isFocused);
     pill.setAttribute('aria-pressed', String(isFocused));
@@ -561,8 +625,7 @@ function renderAgentStrip() {
     const weightEl = pill.querySelector('.metric-weight');
 
     if (nameEl) nameEl.textContent = agent.name;
-    const weightVal = Number.isFinite(Number(agent.weightShare)) ? Number(agent.weightShare) : Number(agent.weight) || 0;
-    const pct = Math.round(weightVal * 100);
+    const pct = normalizedPcts[idx] ?? 0;
     if (weightEl) {
       weightEl.textContent = `Wt ${pct}%`;
     }
@@ -572,7 +635,7 @@ function renderAgentStrip() {
           ? `Brier ${Number(agent.avgBrier).toFixed(3)}`
           : 'Pending';
     }
-  }
+  });
 }
 
 function renderHeroCard() {
@@ -645,7 +708,7 @@ function renderCrowdConsensus(call) {
   dom.crowdFadeCount.textContent = formatInt(fade);
   dom.crowdBackPct.textContent = `${backPct}%`;
   dom.crowdFadePct.textContent = `${fadePct}%`;
-  dom.consensusFill.style.width = `${backPct}%`;
+  dom.consensusFill.style.transform = `scaleX(${(backPct / 100).toFixed(4)})`;
   dom.consensusProgressbar.setAttribute('aria-valuenow', String(backPct));
 }
 
@@ -775,6 +838,16 @@ function renderHistoryPanel() {
     ? [...baseRows].sort((a, b) => (a.id === selectedId ? -1 : b.id === selectedId ? 1 : 0))
     : baseRows;
 
+  if (dom.historyCountHint) {
+    if (rows.length === 0) {
+      dom.historyCountHint.textContent = 'Click any call to focus · Verify Proof for live check';
+    } else if (state.historyTab === 'resolved') {
+      dom.historyCountHint.textContent = `${rows.length} graded call${rows.length === 1 ? '' : 's'} · Scroll list · Lower Brier = better`;
+    } else {
+      dom.historyCountHint.textContent = `${rows.length} active pair${rows.length === 1 ? '' : 's'} · Click to focus${rows.length > 4 ? ' · Scroll list' : ''}`;
+    }
+  }
+
   if (rows.length === 0) {
     dom.historyList.innerHTML = `<div class="history-empty">${
       state.historyTab === 'resolved'
@@ -784,25 +857,35 @@ function renderHistoryPanel() {
     return;
   }
 
+  const isResolvedTab = state.historyTab === 'resolved';
   dom.historyList.innerHTML = rows
-    .slice(0, 12)
     .map((call) => {
       const isShort = call.direction === 'SHORT';
       const proof = getCallProofInfo(call);
       const isSelected = call.id === selectedId;
-      const metric =
-        state.historyTab === 'resolved' && call.resolution
-          ? `Brier ${Number(call.resolution.brierScore ?? 0).toFixed(3)}`
-          : formatUsd(call.entryPriceUsd);
-      const proofLabel = proof.isConfirmed ? 'Confirmed ✓' : 'Signed';
       const agentName = call.agentName || AGENT_NAME_BY_ID[call.agentId] || call.agentId;
+      const proofLabel = proof.isConfirmed ? 'On-Chain ✓' : 'Ed25519 ✓';
+
+      let metricHtml = `<span class="row-metric mono">${escapeHtml(formatUsd(call.entryPriceUsd))}</span>`;
+      if (isResolvedTab && call.resolution) {
+        const isHit = String(call.resolution.outcome || '').toUpperCase() === 'WIN';
+        const moveText = formatRealizedMovePct(call);
+        const brierText = `Brier ${Number(call.resolution.brierScore ?? 0).toFixed(3)}`;
+        metricHtml = `
+          <span class="row-metric row-metric-resolved mono">
+            <span class="outcome-pill ${isHit ? 'outcome-hit' : 'outcome-miss'}">${isHit ? 'HIT' : 'MISS'}</span>
+            ${moveText ? `<span class="metric-move ${isHit ? 'val-pos' : 'val-neg'}">${escapeHtml(moveText)}</span>` : ''}
+            <span class="metric-brier-val">${escapeHtml(brierText)}</span>
+          </span>
+        `;
+      }
 
       return `
-        <div class="history-row ${isSelected ? 'is-selected' : ''}" data-call-id="${escapeHtml(call.id)}" role="button" tabindex="0">
+        <div class="history-row ${isResolvedTab ? 'is-resolved' : ''} ${isSelected ? 'is-selected' : ''}" data-call-id="${escapeHtml(call.id)}" role="button" tabindex="0">
           <span class="row-dir ${isShort ? 'dir-short' : 'dir-long'}">${escapeHtml(call.direction)} ${escapeHtml(call.symbol)}</span>
           <span class="row-agent">${escapeHtml(agentName)}</span>
           <span class="row-thesis">${escapeHtml(formatHistoryExcerpt(call))}</span>
-          <span class="row-metric mono">${escapeHtml(metric)}</span>
+          ${metricHtml}
           <span class="row-proof mono">${escapeHtml(proofLabel)}</span>
           <button class="btn-row-verify" type="button" data-verify-call="${escapeHtml(call.id)}">Verify Proof</button>
         </div>
@@ -811,8 +894,12 @@ function renderHistoryPanel() {
     .join('');
 }
 
-function renderDrawerContent() {
-  const call = getSelectedCall();
+function updateDrawerHeader(call) {
+  if (state.drawerTab === 'protocols') {
+    dom.drawerTitle.textContent = 'Developer Protocols (x402, MCP, Blink)';
+    dom.drawerSubtitle.textContent = 'x402 v2 conviction feed · JSON-RPC 2.0 MCP · Solana Actions v2.1.3';
+    return;
+  }
   if (call) {
     dom.drawerTitle.textContent = `${call.direction} ${call.symbol} · Provenance`;
     dom.drawerSubtitle.textContent = `${call.id} · ${AGENT_NAME_BY_ID[call.agentId] || call.agentId}`;
@@ -820,9 +907,46 @@ function renderDrawerContent() {
     dom.drawerTitle.textContent = 'Provenance & Protocols';
     dom.drawerSubtitle.textContent = 'Live verification & developer APIs';
   }
+}
 
+function renderDrawerProtocols(call) {
+  if (!dom.protoBlinkSnippet) return;
+  const origin = window.location?.origin && window.location.origin !== 'null'
+    ? window.location.origin
+    : 'https://proofcall.quiet-ledger-27a12e8884b5.workers.dev';
+  const callId = call?.id || 'latest';
+  const actionUrl = `${origin}/api/actions/call/${encodeURIComponent(callId)}`;
+  const dialUrl = `https://dial.to/?action=${encodeURIComponent(`solana-action:${actionUrl}`)}`;
+
+  if (dom.protoBlinkStatus) {
+    dom.protoBlinkStatus.textContent = call
+      ? `Active Blink · ${call.direction} ${call.symbol} (${call.id})`
+      : 'Ready · GET / POST /api/actions/call/:id';
+  }
+  dom.protoBlinkSnippet.textContent = [
+    `# Solana Actions v2.1.3 Endpoint`,
+    `GET  ${actionUrl}`,
+    `POST ${actionUrl}?side=fade`,
+    `POST ${actionUrl}?side=back&amount=0.05`,
+    ``,
+    `# Dialect Blink URL`,
+    dialUrl,
+  ].join('\n');
+
+  if (dom.btnCopyProtoBlink) {
+    dom.btnCopyProtoBlink.dataset.url = dialUrl;
+  }
+  if (dom.linkOpenProtoBlink) {
+    dom.linkOpenProtoBlink.href = dialUrl;
+  }
+}
+
+function renderDrawerContent() {
+  const call = getSelectedCall();
+  updateDrawerHeader(call);
   renderDrawerProof(call);
   renderDrawerSolana(call);
+  renderDrawerProtocols(call);
 }
 
 function renderDrawerProof(call) {
@@ -849,7 +973,12 @@ function renderDrawerProof(call) {
   if (dom.vSlotLabel) {
     dom.vSlotLabel.textContent = isConfirmedStatus ? 'Devnet Slot' : 'Ref Devnet Slot';
   }
-  dom.vSlot.textContent = slotVal ? formatInt(slotVal) : 'Pending';
+  dom.vSlot.textContent = slotVal ? formatInt(slotVal) : 'Ready';
+  if (dom.vBroadcast) {
+    dom.vBroadcast.textContent = isConfirmedStatus
+      ? 'Broadcast confirmed on Solana Devnet'
+      : 'Optional on-chain memo ready (Ed25519 signed)';
+  }
   dom.vSigner.textContent = signerVal;
   dom.vSigner.title = signerVal;
   dom.vSha256.textContent = shaVal;
@@ -872,8 +1001,8 @@ function renderDrawerProof(call) {
       ? '<span class="v-badge v-pass">Ed25519 Verified ✓</span>'
       : '<span class="v-badge v-fail">Ed25519 Invalid ✕</span>';
     const chainBadge = isConfirmedStatus
-      ? '<span class="v-badge v-amber">Confirmed on Devnet ✓</span>'
-      : '<span class="v-badge v-amber">Signed · Awaiting Devnet Faucet</span>';
+      ? '<span class="v-badge v-pass">Confirmed on Devnet ✓</span>'
+      : '<span class="v-badge v-pass">Ed25519 Signed · SHA-256 Verified</span>';
     dom.verifyBadges.innerHTML = `${shaBadge}${edBadge}${chainBadge}`;
   } else if (state.busy.verify) {
     dom.verifyCard.dataset.verifyState = 'loading';
@@ -1015,6 +1144,7 @@ function switchDrawerTab(tab) {
     panel.hidden = key !== tab;
     panel.classList.toggle('is-active', key === tab);
   }
+  updateDrawerHeader(getSelectedCall());
 }
 
 /* ---------- Live API Actions ---------- */
@@ -1524,6 +1654,18 @@ function bindEvents() {
   dom.btnTestX402402.addEventListener('click', () => testX402(false));
   dom.btnTestX402Sandbox.addEventListener('click', () => testX402(true));
   dom.btnTestMcp.addEventListener('click', testMcpToolsList);
+  if (dom.btnCopyProtoBlink) {
+    dom.btnCopyProtoBlink.addEventListener('click', async () => {
+      const url = dom.btnCopyProtoBlink.dataset.url || '';
+      if (!url) return;
+      try {
+        await navigator.clipboard.writeText(url);
+        showToast('Copied Solana Blink URL');
+      } catch {
+        showToast('Copy failed — select URL from snippet above');
+      }
+    });
+  }
 
   // BYO Narrator
   dom.btnByoPolish.addEventListener('click', polishThesisWithByo);

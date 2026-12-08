@@ -136,7 +136,7 @@ async function finalizeCallDraft({
  * Agent 1: RWA Gap Hunter (4h horizon)
  * 1) rwas/issuers -> 2) rwas/tickers -> 3) jup/quote -> 4) insights -> 5) conviction
  */
-async function runRwaGapHunter({ cgClient, jupiterQuoteFn, calibrationState, nowIso, agentMeta }) {
+async function runRwaGapHunter({ cgClient, jupiterQuoteFn, calibrationState, activeSymbols = null, nowIso, agentMeta }) {
   const createdAt = nowIso;
   const expiresAt = new Date(Date.parse(nowIso) + agentMeta.horizonMinutes * 60_000).toISOString();
 
@@ -172,8 +172,15 @@ async function runRwaGapHunter({ cgClient, jupiterQuoteFn, calibrationState, now
     quickScreens.push({ asset, screen, score });
   }
   quickScreens.sort((a, b) => b.score - a.score);
-  const chosenAsset = quickScreens[0].asset;
+  const freshCandidate =
+    activeSymbols && activeSymbols.size > 0
+      ? quickScreens.find((item) => !activeSymbols.has(String(item.asset.symbol || '').toUpperCase()))
+      : null;
+  const chosenAsset = (freshCandidate || quickScreens[0]).asset;
   const tickerDetail = await cgClient.getRwaTickers(chosenAsset, { deepPoolLookup: true });
+
+  const has1hFlow = (Number(tickerDetail.buysH1) || 0) + (Number(tickerDetail.sellsH1) || 0) > 0;
+  const step2FlowText = has1hFlow ? `, 1h buy/sell ${tickerDetail.buysH1}/${tickerDetail.sellsH1}` : '';
 
   const step2 = {
     step: 2,
@@ -187,9 +194,7 @@ async function runRwaGapHunter({ cgClient, jupiterQuoteFn, calibrationState, now
       tickerDetail.dexPriceUsd
     )} vs ref ${fmtPrice(tickerDetail.referencePriceUsd)} (${tickerDetail.gapBps >= 0 ? '+' : ''}${
       tickerDetail.gapBps
-    } bps), depth ${fmtUsdCompact(tickerDetail.liquidityUsd)}, 1h buy/sell ${tickerDetail.buysH1}/${
-      tickerDetail.sellsH1
-    }.`,
+    } bps), depth ${fmtUsdCompact(tickerDetail.liquidityUsd)}${step2FlowText}.`,
     metrics: {
       symbol: tickerDetail.symbol,
       dexPriceUsd: tickerDetail.dexPriceUsd,
@@ -321,13 +326,14 @@ async function runRwaGapHunter({ cgClient, jupiterQuoteFn, calibrationState, now
 
   const depthLabel =
     tickerDetail.liquidityUsd > 0
-      ? `${fmtUsdCompact(tickerDetail.liquidityUsd)} Solana pool depth`
-      : `${fmtUsdCompact(tickerDetail.volume24hUsd)} 24h volume`;
+      ? `with ${fmtUsdCompact(tickerDetail.liquidityUsd)} Solana pool depth`
+      : tickerDetail.volume24hUsd > 0
+      ? `with ${fmtUsdCompact(tickerDetail.volume24hUsd)} 24h volume`
+      : `across Solana xStocks`;
+  const rwaFlowClause = has1hFlow ? ` and ${tickerDetail.buysH1}B/${tickerDetail.sellsH1}S 1h flow` : '';
   const thesis = `${direction} ${tickerDetail.symbol} (4h) at ${fmtPrice(entryPriceUsd)} on ${rationaleTag} vs ${fmtPrice(
     tickerDetail.referencePriceUsd
-  )} CoinGecko ref with ${depthLabel} and ${tickerDetail.buysH1}B/${
-    tickerDetail.sellsH1
-  }S 1h flow.`;
+  )} CoinGecko ref ${depthLabel}${rwaFlowClause}.`;
 
   const step5 = {
     step: 5,
@@ -381,7 +387,7 @@ async function runRwaGapHunter({ cgClient, jupiterQuoteFn, calibrationState, now
  * Agent 2: Smart-Money Shadow (1h horizon)
  * 1) megafilter -> 2) pool/depth -> 3) top_traders -> 4) wallets/pnl -> 5) conviction
  */
-async function runSmartMoneyShadow({ cgClient, calibrationState, nowIso, agentMeta }) {
+async function runSmartMoneyShadow({ cgClient, calibrationState, activeSymbols = null, nowIso, agentMeta }) {
   const createdAt = nowIso;
   const expiresAt = new Date(Date.parse(nowIso) + agentMeta.horizonMinutes * 60_000).toISOString();
 
@@ -419,7 +425,11 @@ async function runSmartMoneyShadow({ cgClient, calibrationState, nowIso, agentMe
     })
     .sort((a, b) => b.score - a.score);
 
-  const selected = rankedPools[0].pool;
+  const freshPool =
+    activeSymbols && activeSymbols.size > 0
+      ? rankedPools.find((item) => !activeSymbols.has(String(item.pool.symbol || '').toUpperCase()))
+      : null;
+  const selected = (freshPool || rankedPools[0]).pool;
   if (!isValidSolanaBase58(selected.mint) || !isValidSolanaBase58(selected.poolAddress)) {
     throw new Error(`Invalid Solana mint/pool from megafilter: ${selected.symbol}`);
   }
@@ -552,10 +562,13 @@ async function runSmartMoneyShadow({ cgClient, calibrationState, nowIso, agentMe
     selected.liquidityUsd > 0
       ? `${fmtUsdCompact(selected.liquidityUsd)} liquidity`
       : `${fmtUsdCompact(selected.volume24hUsd)} 24h vol`;
+  const hasSms1hFlow = (Number(selected.buysH1) || 0) + (Number(selected.sellsH1) || 0) > 0;
   const walletFlowClause =
     audits.length > 0
       ? `with top-${audits.length} wallets showing ${top3NetFlowUsd >= 0 ? '+' : '-'}${fmtUsdCompact(Math.abs(top3NetFlowUsd))} net flow`
-      : `with ${selected.buysH1}B/${selected.sellsH1}S live 1h pool orderflow`;
+      : hasSms1hFlow
+      ? `with ${selected.buysH1}B/${selected.sellsH1}S live 1h pool orderflow`
+      : `via live Solana pool telemetry`;
   const thesis = `${direction} ${selected.symbol} (1h) at ${fmtPrice(selected.priceUsd)} shadowing ${(
     effectiveBuyRatio * 100
   ).toFixed(1)}% weighted buy-flow across ${poolDepthLabel} ${walletFlowClause}.`;
@@ -642,7 +655,7 @@ async function runSmartMoneyShadow({ cgClient, calibrationState, nowIso, agentMe
  * Agent 3: Narrative Contrarian (1h horizon)
  * 1) insights/news -> 2) derivatives -> 3) megafilter -> 4) pool/orderflow -> 5) conviction
  */
-async function runNarrativeContrarian({ cgClient, calibrationState, nowIso, agentMeta }) {
+async function runNarrativeContrarian({ cgClient, calibrationState, activeSymbols = null, nowIso, agentMeta }) {
   const createdAt = nowIso;
   const expiresAt = new Date(Date.parse(nowIso) + agentMeta.horizonMinutes * 60_000).toISOString();
 
@@ -706,8 +719,12 @@ async function runNarrativeContrarian({ cgClient, calibrationState, nowIso, agen
     })
     .sort((a, b) => b.stretch - a.stretch);
 
-  // Pick a high-stretch pool (preferring second candidate when >=2 pools exist if first has low 24h stretch)
-  const selected = contrarianRanked[0].pool;
+  // Pick a high-stretch pool (avoiding duplicate open symbol for this agent when alternatives exist)
+  const freshContrarian =
+    activeSymbols && activeSymbols.size > 0
+      ? contrarianRanked.find((item) => !activeSymbols.has(String(item.pool.symbol || '').toUpperCase()))
+      : null;
+  const selected = (freshContrarian || contrarianRanked[0]).pool;
   if (!isValidSolanaBase58(selected.mint) || !isValidSolanaBase58(selected.poolAddress)) {
     throw new Error(`Invalid Solana mint/pool for contrarian: ${selected.symbol}`);
   }
@@ -885,6 +902,7 @@ export async function runAgentPipeline({
   cgClient,
   jupiterQuoteFn = null,
   calibrationState = null,
+  activeSymbols = null,
   nowIso = new Date().toISOString(),
 }) {
   const agentMeta = AGENT_MAP[agentId];
@@ -896,13 +914,13 @@ export async function runAgentPipeline({
   }
 
   if (agentId === 'rwa-gap-hunter') {
-    return runRwaGapHunter({ cgClient, jupiterQuoteFn, calibrationState, nowIso, agentMeta });
+    return runRwaGapHunter({ cgClient, jupiterQuoteFn, calibrationState, activeSymbols, nowIso, agentMeta });
   }
   if (agentId === 'smart-money-shadow') {
-    return runSmartMoneyShadow({ cgClient, calibrationState, nowIso, agentMeta });
+    return runSmartMoneyShadow({ cgClient, calibrationState, activeSymbols, nowIso, agentMeta });
   }
   if (agentId === 'narrative-contrarian') {
-    return runNarrativeContrarian({ cgClient, calibrationState, nowIso, agentMeta });
+    return runNarrativeContrarian({ cgClient, calibrationState, activeSymbols, nowIso, agentMeta });
   }
 
   throw new Error(`No pipeline implemented for agentId: ${agentId}`);
