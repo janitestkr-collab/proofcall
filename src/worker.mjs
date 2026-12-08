@@ -76,11 +76,38 @@ function getRequestOrigin(request, env) {
   return (envOrigin || 'https://proofcall.quiet-ledger-27a12e8884b5.workers.dev').replace(/\/+$/, '');
 }
 
+const SECURITY_HEADERS = Object.freeze({
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+});
+
+function withSecurityHeaders(response) {
+  if (!response) return response;
+  const headers = new Headers(response.headers);
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) {
+    if (!headers.has(k)) headers.set(k, v);
+  }
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
+function safeDecodeParam(raw) {
+  try {
+    return decodeURIComponent(String(raw ?? ''));
+  } catch {
+    return null;
+  }
+}
+
 function jsonResponse(payload, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(payload, null, 2), {
     status,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
+      ...SECURITY_HEADERS,
       ...API_CORS_HEADERS,
       ...extraHeaders,
     },
@@ -204,8 +231,7 @@ async function buildFullCallVerification(call, env, includeLiveSigner = true, fa
   };
 }
 
-export default {
-  async fetch(request, env = {}, ctx = null) {
+async function handleFetch(request, env = {}, ctx = null) {
     const url = new URL(request.url);
     const pathname = url.pathname;
     const method = request.method.toUpperCase();
@@ -226,7 +252,10 @@ export default {
       if (method !== 'POST') {
         return jsonResponse(errorPayload('METHOD_NOT_ALLOWED', 'Expected POST for Action receipt', 405), 405);
       }
-      const callId = decodeURIComponent(receiptMatch[1]);
+      const callId = safeDecodeParam(receiptMatch[1]);
+      if (!callId) {
+        return jsonResponse(errorPayload('INVALID_PARAM', 'Malformed callId path parameter', 400), 400);
+      }
       const kvStore = getKvStore(env);
       const { calls } = await kvStore.loadAll();
       const call = calls.find((c) => c.id === callId) || { id: callId, symbol: 'Solana' };
@@ -236,7 +265,10 @@ export default {
     const actionCallMatch = pathname.match(/^\/api\/actions\/call\/([^/]+)$/);
     if (actionCallMatch) {
       if (method === 'OPTIONS') return handleActionsOptions();
-      const callId = decodeURIComponent(actionCallMatch[1]);
+      const callId = safeDecodeParam(actionCallMatch[1]);
+      if (!callId) {
+        return jsonResponse(errorPayload('INVALID_PARAM', 'Malformed callId path parameter', 400), 400);
+      }
       const kvStore = getKvStore(env);
       const { calls } = await kvStore.loadAll();
       const call = calls.find((c) => c.id === callId) || null;
@@ -471,7 +503,10 @@ export default {
 
       const verifyMatch = pathname.match(/^\/api\/calls\/([^/]+)\/verify$/);
       if (verifyMatch && method === 'GET') {
-        const callId = decodeURIComponent(verifyMatch[1]);
+        const callId = safeDecodeParam(verifyMatch[1]);
+        if (!callId) {
+          return jsonResponse(errorPayload('INVALID_PARAM', 'Malformed callId path parameter', 400), 400);
+        }
         const kvStore = getKvStore(env);
         const { arena, calls } = await kvStore.loadAll();
         const call = calls.find((c) => c.id === callId);
@@ -484,7 +519,10 @@ export default {
 
       const backMatch = pathname.match(/^\/api\/calls\/([^/]+)\/back$/);
       if (backMatch && method === 'POST') {
-        const callId = decodeURIComponent(backMatch[1]);
+        const callId = safeDecodeParam(backMatch[1]);
+        if (!callId) {
+          return jsonResponse(errorPayload('INVALID_PARAM', 'Malformed callId path parameter', 400), 400);
+        }
         const kvStore = getKvStore(env);
         const { calls } = await kvStore.loadAll();
         const call = calls.find((c) => c.id === callId);
@@ -528,7 +566,10 @@ export default {
 
       const fadeMatch = pathname.match(/^\/api\/calls\/([^/]+)\/fade$/);
       if (fadeMatch && method === 'POST') {
-        const callId = decodeURIComponent(fadeMatch[1]);
+        const callId = safeDecodeParam(fadeMatch[1]);
+        if (!callId) {
+          return jsonResponse(errorPayload('INVALID_PARAM', 'Malformed callId path parameter', 400), 400);
+        }
         const kvStore = getKvStore(env);
         const { calls } = await kvStore.loadAll();
         const call = calls.find((c) => c.id === callId);
@@ -574,7 +615,10 @@ export default {
 
       const callDetailMatch = pathname.match(/^\/api\/calls\/([^/]+)$/);
       if (callDetailMatch && method === 'GET') {
-        const callId = decodeURIComponent(callDetailMatch[1]);
+        const callId = safeDecodeParam(callDetailMatch[1]);
+        if (!callId) {
+          return jsonResponse(errorPayload('INVALID_PARAM', 'Malformed callId path parameter', 400), 400);
+        }
         const kvStore = getKvStore(env);
         const { calls } = await kvStore.loadAll();
         const call = calls.find((c) => c.id === callId);
@@ -636,6 +680,11 @@ export default {
       endpoints: ['/api/health', '/api/arena', '/api/calls', '/actions.json', '/api/x402/conviction-feed', '/api/mcp'],
       attribution: APP_META.attribution,
     });
+}
+
+export default {
+  async fetch(request, env = {}, ctx = null) {
+    return withSecurityHeaders(await handleFetch(request, env, ctx));
   },
 
   async scheduled(event, env, ctx) {

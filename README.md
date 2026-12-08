@@ -1,6 +1,12 @@
 # ProofCall — 24/7 Autonomous Pre-Move Solana Prediction Arena
 
-**Live Deployment:** [https://proofcall.quiet-ledger-27a12e8884b5.workers.dev](https://proofcall.quiet-ledger-27a12e8884b5.workers.dev)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
+
+> **Live Deployment:** [https://proofcall.quiet-ledger-27a12e8884b5.workers.dev](https://proofcall.quiet-ledger-27a12e8884b5.workers.dev)  
+> **YouTube Demo (v2):** [https://youtu.be/at14-aHnBgs](https://youtu.be/at14-aHnBgs)  
+> **Market Data:** [Data powered by CoinGecko](https://www.coingecko.com/en/api)
+
+![Architecture](docs/architecture.svg)
 
 > **Cryptographically verifiable market conviction for Solana.** Every 15 minutes, three autonomous specialized agents execute a 5-step deterministic market-data chain, hash the exact evidence payload (`SHA-256`), sign a pre-move `PROOFCALL|v1|COMMIT` Memo (`Ed25519` / Solana Devnet), and auto-grade mature predictions against CoinGecko OHLCV with Brier-score calibration.
 

@@ -535,15 +535,15 @@ function renderWalletUI() {
     dom.walletBtnLabel.textContent = `${ws.providerName || 'Wallet'} · ${ws.shortKey}`;
     dom.walletModeTag.textContent = 'Connected';
     dom.btnBackLabel.textContent = isShort
-      ? 'BACK SHORT — 0.05 SOL USDC Hedge'
+      ? 'BACK SHORT: 0.05 SOL USDC Hedge'
       : 'BACK 0.05 SOL (Jupiter Swap)';
   } else {
     dom.btnWallet.classList.remove('is-connected');
     dom.walletBtnLabel.textContent = 'Connect Wallet';
     dom.walletModeTag.textContent = 'Demo Sim Mode';
     dom.btnBackLabel.textContent = isShort
-      ? 'BACK SHORT — Simulate USDC Hedge (Free)'
-      : 'BACK LONG — Simulate on Mainnet (Free)';
+      ? 'BACK SHORT: Simulate USDC Hedge (Free)'
+      : 'BACK LONG: Simulate on Mainnet (Free)';
   }
 }
 
@@ -608,7 +608,7 @@ function renderHeroCard() {
 
   const proof = getCallProofInfo(call);
   dom.heroProofText.textContent = proof.badgeText;
-  if (proof.isConfirmed && proof.solscanUrl) {
+  if (proof.isConfirmed && typeof proof.solscanUrl === 'string' && /^https:\/\/solscan\.io\//i.test(proof.solscanUrl)) {
     dom.heroSolscanLink.href = proof.solscanUrl;
     dom.heroSolscanLink.hidden = false;
   } else {
@@ -705,8 +705,13 @@ function renderActionRibbonForCall(call) {
   // FADE ribbon
   const f = active.data;
   dom.actionRibbon.className = 'action-ribbon ribbon-crimson';
-  const blinkUrl = f.blinkActionUrl || f.blinkApiUrl || '';
-  const dialUrl = f.dialToUrl || (blinkUrl ? `https://dial.to/?action=solana-action:${encodeURIComponent(blinkUrl)}` : '#');
+  const blinkUrl = typeof f.blinkActionUrl === 'string' && /^https?:\/\//i.test(f.blinkActionUrl)
+    ? f.blinkActionUrl
+    : typeof f.blinkApiUrl === 'string' && /^https?:\/\//i.test(f.blinkApiUrl)
+    ? f.blinkApiUrl
+    : '';
+  const rawDialUrl = f.dialToUrl || (blinkUrl ? `https://dial.to/?action=solana-action:${encodeURIComponent(blinkUrl)}` : '#');
+  const dialUrl = typeof rawDialUrl === 'string' && /^https:\/\//i.test(rawDialUrl) ? rawDialUrl : '#';
   const slotInfo = f.slot ? `Slot ${formatInt(f.slot)}` : 'Devnet Memo';
   const connected = Boolean(getConnectedPubkey());
   const hasUnsignedTx = Boolean(f.transaction || f.unsignedTransaction);
@@ -851,7 +856,7 @@ function renderDrawerProof(call) {
   dom.vSha256.title = shaVal === '—' ? '' : shaVal;
   dom.vMemo.textContent = memoVal;
 
-  if (solscan && isConfirmedStatus) {
+  if (typeof solscan === 'string' && /^https:\/\/solscan\.io\//i.test(solscan) && isConfirmedStatus) {
     dom.vSolscan.href = solscan;
     dom.vSolscan.hidden = false;
   } else {
@@ -1187,7 +1192,7 @@ async function runFadeAction() {
   } finally {
     state.busy.fade = false;
     dom.btnFade.disabled = false;
-    dom.btnFadeLabel.textContent = 'FADE — Challenge via Solana Blink';
+    dom.btnFadeLabel.textContent = 'FADE: Challenge via Solana Blink';
   }
 }
 
