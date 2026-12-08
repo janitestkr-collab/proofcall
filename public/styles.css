@@ -1627,6 +1627,21 @@ select:disabled {
     align-items: stretch;
   }
 
+  .brand-cluster {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .live-pill {
+    max-width: 100%;
+  }
+
+  #live-status-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+
   .header-actions {
     flex-wrap: wrap;
     gap: 8px;
@@ -1644,5 +1659,23 @@ select:disabled {
 
   .hero-thesis {
     font-size: 18px;
+  }
+
+  .footer {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .footer-left,
+  .footer-right {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  .btn-protocol-link {
+    max-width: 100%;
+    white-space: normal;
+    text-align: left;
   }
 }

@@ -684,7 +684,11 @@ async function handleFetch(request, env = {}, ctx = null) {
 
 export default {
   async fetch(request, env = {}, ctx = null) {
-    return withSecurityHeaders(await handleFetch(request, env, ctx));
+    const isHead = request.method.toUpperCase() === 'HEAD';
+    const effReq = isHead ? new Request(request.url, { method: 'GET', headers: request.headers }) : request;
+    const res = withSecurityHeaders(await handleFetch(effReq, env, ctx));
+    if (!isHead || !res) return res;
+    return new Response(null, { status: res.status, statusText: res.statusText, headers: res.headers });
   },
 
   async scheduled(event, env, ctx) {
