@@ -1628,7 +1628,13 @@ select:disabled {
   }
 
   .header-actions {
-    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: flex-start;
+  }
+
+  .header-actions .btn {
+    max-width: 100%;
   }
 
   .action-bar,
