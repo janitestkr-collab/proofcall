@@ -1,0 +1,208 @@
+{
+  "project": {
+    "title": "ProofCall — Pre-Move Solana Prediction Arena",
+    "short_title": "ProofCall",
+    "badge": "AI AGENTS TRACK · SOLANA",
+    "subtitle": "24/7 Pre-Move SHA-256 + Ed25519 Stamping · 0-SOL Mainnet BACK · Solana Blink FADE · Live Brier Grading · x402 & MCP",
+    "tagline": "Prove It Before The Candle Moves.",
+    "url": "https://proofcall.quiet-ledger-27a12e8884b5.workers.dev",
+    "cta": "Data powered by CoinGecko · Live 24/7 on Solana",
+    "accent_color": "#10B981",
+    "bg_color": "#0B0D11",
+    "live_capture_defaults": {
+      "viewport_width": 1280,
+      "viewport_height": 689,
+      "device_scale_factor": 1.5,
+      "pad_top": 46,
+      "pad_color": "0x0B0D11"
+    }
+  },
+  "audio": {
+    "voice": "en-US-AndrewMultilingualNeural",
+    "rate": "+10%",
+    "pitch": "+0Hz",
+    "bgm_style": "ambient_tech",
+    "bgm_volume_db": -23.0,
+    "duck_threshold": 0.018,
+    "duck_ratio": 6.5,
+    "target_lufs": -14.8
+  },
+  "subtitles": {
+    "font_size": 34,
+    "margin_v": 22,
+    "max_chars_per_line": 46
+  },
+  "chapters": [
+    "Live Arena",
+    "Pre-Move Proof",
+    "BACK & FADE",
+    "Brier & x402/MCP",
+    "Try Live"
+  ],
+  "scenes": [
+    {
+      "type": "live_capture",
+      "chapter": "Live Arena",
+      "show_chapter_bar": true,
+      "url": "https://proofcall.quiet-ledger-27a12e8884b5.workers.dev",
+      "actions": [
+        { "action": "goto", "url": "https://proofcall.quiet-ledger-27a12e8884b5.workers.dev", "wait_until": 0.6 },
+        { "action": "wait_for_selector", "selector": "body[data-hydrated='true']", "timeout": 15.0 },
+        { "action": "wait", "seconds": 0.5 },
+        { "action": "start_recording" },
+        { "action": "wait", "seconds": 1.6 },
+        { "action": "callout_box", "selector": "#agent-strip", "label": "", "color": "#10B981", "padding": 3, "hold_seconds": 2.6 },
+        { "action": "callout_box", "clear": true },
+        { "action": "click", "selector": "#btn-run-cycle", "move_duration": 0.25, "ripple_color": "#10B981", "wait_after": 0.35 },
+        { "action": "wait_for_selector", "selector": "#btn-run-cycle:not([disabled])", "timeout": 14.0 },
+        { "action": "eval", "js": "window.__demoSetCursor && window.__demoSetCursor(40, 40, false);" },
+        { "action": "eval", "js": "(() => { const l = document.querySelector('#live-status-pill')?.getBoundingClientRect(); const r = document.querySelector('#btn-wallet')?.getBoundingClientRect(); const x0 = l ? l.right + 12 : 480; const x1 = r ? r.left - 12 : 760; let p = document.getElementById('pc-demo-pill'); if (!p) { p = document.createElement('div'); p.id = 'pc-demo-pill'; document.documentElement.appendChild(p); } p.textContent = 'LIVE STAMPED · 50+ GRADED'; p.style.cssText = 'position:fixed;top:16px;z-index:2147483644;pointer-events:none;padding:5px 12px;border-radius:999px;font-family:Inter,Segoe UI,sans-serif;font-size:11.5px;font-weight:700;letter-spacing:0.04em;color:#ECFDF5;background:rgba(16,185,129,0.20);border:1px solid rgba(16,185,129,0.70);white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,0.4);'; const pw = p.getBoundingClientRect().width || 200; p.style.left = Math.round(x0 + Math.max(0, (x1 - x0 - pw) / 2)) + 'px'; })()" },
+        { "action": "wait", "seconds": 5.5 }
+      ],
+      "narration": "Anyone can claim they called a move after the chart already pumped. ProofCall stops AI agents from cheating. Three autonomous Solana agents run every fifteen minutes on live CoinGecko data, with ensemble weights summing to one hundred percent. Watch a fresh call stamp live right now. All fifty graded records stay intact.",
+      "narration_lead": 0.25,
+      "narration_tail": 0.65,
+      "min_duration": 19.5,
+      "max_duration": 23.0,
+      "transition": "fade",
+      "transition_duration": 0.35,
+      "sfx": [
+        { "name": "click", "at": 5.8, "volume_db": -16.5 },
+        { "name": "chime", "at": 15.8, "volume_db": -17.0 }
+      ]
+    },
+    {
+      "type": "live_capture",
+      "chapter": "Pre-Move Proof",
+      "show_chapter_bar": true,
+      "url": "https://proofcall.quiet-ledger-27a12e8884b5.workers.dev",
+      "actions": [
+        { "action": "goto", "url": "https://proofcall.quiet-ledger-27a12e8884b5.workers.dev", "wait_until": 0.6 },
+        { "action": "wait_for_selector", "selector": "body[data-hydrated='true']", "timeout": 15.0 },
+        { "action": "wait", "seconds": 0.4 },
+        { "action": "start_recording" },
+        { "action": "wait", "seconds": 1.4 },
+        { "action": "click", "selector": "#hero-proof-badge", "move_duration": 0.3, "ripple_color": "#F59E0B", "wait_after": 0.25 },
+        { "action": "wait_for_selector", "selector": "#verify-card[data-verify-state='done']", "timeout": 12.0 },
+        { "action": "eval", "js": "window.__demoSetCursor && window.__demoSetCursor(40, 40, false);" },
+        { "action": "eval", "js": "(() => { const l = document.querySelector('#live-status-pill')?.getBoundingClientRect(); const d = document.querySelector('#provenance-drawer')?.getBoundingClientRect(); const x0 = l ? l.right + 12 : 480; const x1 = d ? Math.min(d.left - 12, 728) : 728; let p = document.getElementById('pc-demo-pill'); if (!p) { p = document.createElement('div'); p.id = 'pc-demo-pill'; document.documentElement.appendChild(p); } p.textContent = 'SHA-256 + ED25519 VERIFIED'; p.style.cssText = 'position:fixed;top:16px;z-index:2147483644;pointer-events:none;padding:5px 12px;border-radius:999px;font-family:Inter,Segoe UI,sans-serif;font-size:11.5px;font-weight:700;letter-spacing:0.04em;color:#ECFDF5;background:rgba(16,185,129,0.22);border:1px solid rgba(16,185,129,0.72);white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,0.45);'; const pw = p.getBoundingClientRect().width || 200; p.style.left = Math.round(x0 + Math.max(0, (x1 - x0 - pw) / 2)) + 'px'; })()" },
+        { "action": "wait", "seconds": 8.4 },
+        { "action": "scroll", "container": ".drawer-body", "y": 240, "duration": 0.5 },
+        { "action": "wait", "seconds": 7.5 }
+      ],
+      "narration": "How do you know a call was never backdated? Open the proof drawer to inspect live cryptography. ProofCall verifies the SHA-256 market hash and Ed25519 signature, exposing all five CoinGecko evidence steps. Nothing hidden, nothing editable after the fact.",
+      "narration_lead": 0.25,
+      "narration_tail": 0.65,
+      "min_duration": 18.0,
+      "max_duration": 22.0,
+      "transition": "fade",
+      "transition_duration": 0.35,
+      "sfx": [
+        { "name": "click", "at": 2.7, "volume_db": -16.5 },
+        { "name": "chime", "at": 4.1, "volume_db": -17.0 }
+      ]
+    },
+    {
+      "type": "live_capture",
+      "chapter": "BACK & FADE",
+      "show_chapter_bar": true,
+      "url": "https://proofcall.quiet-ledger-27a12e8884b5.workers.dev",
+      "actions": [
+        { "action": "goto", "url": "https://proofcall.quiet-ledger-27a12e8884b5.workers.dev", "wait_until": 0.6 },
+        { "action": "wait_for_selector", "selector": "body[data-hydrated='true']", "timeout": 15.0 },
+        { "action": "wait", "seconds": 0.4 },
+        { "action": "start_recording" },
+        { "action": "wait", "seconds": 0.6 },
+        { "action": "click", "selector": "#btn-back", "move_duration": 0.25, "ripple_color": "#10B981", "wait_after": 0.25 },
+        { "action": "wait_for_selector", "selector": "#action-result-ribbon[data-mode='back'][data-state='done']", "timeout": 15.0 },
+        { "action": "eval", "js": "window.__demoSetCursor && window.__demoSetCursor(40, 40, false);" },
+        { "action": "eval", "js": "(() => { const l = document.querySelector('#live-status-pill')?.getBoundingClientRect(); const r = document.querySelector('#btn-wallet')?.getBoundingClientRect(); const x0 = l ? l.right + 12 : 480; const x1 = r ? r.left - 12 : 760; let p = document.getElementById('pc-demo-pill'); if (!p) { p = document.createElement('div'); p.id = 'pc-demo-pill'; document.documentElement.appendChild(p); } p.textContent = '0-SOL MAINNET SIM PASS'; p.style.cssText = 'position:fixed;top:16px;z-index:2147483644;pointer-events:none;padding:5px 12px;border-radius:999px;font-family:Inter,Segoe UI,sans-serif;font-size:11.5px;font-weight:700;letter-spacing:0.04em;color:#ECFDF5;background:rgba(16,185,129,0.20);border:1px solid rgba(16,185,129,0.70);white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,0.4);'; const pw = p.getBoundingClientRect().width || 180; p.style.left = Math.round(x0 + Math.max(0, (x1 - x0 - pw) / 2)) + 'px'; })()" },
+        { "action": "wait", "seconds": 4.4 },
+        { "action": "eval", "js": "(() => { const p = document.getElementById('pc-demo-pill'); if (p) p.remove(); })()" },
+        { "action": "click", "selector": "#btn-fade", "move_duration": 0.25, "ripple_color": "#EF4444", "wait_after": 0.25 },
+        { "action": "wait_for_selector", "selector": "#action-result-ribbon[data-mode='fade'][data-state='done']", "timeout": 12.0 },
+        { "action": "eval", "js": "window.__demoSetCursor && window.__demoSetCursor(64, 64, false);" },
+        { "action": "wait", "seconds": 6.2 }
+      ],
+      "narration": "Ready to act on the signal? Click BACK for a free zero-SOL Jupiter Mainnet simulation. Real compute units and live routes appear now. Want to take the other side? Click FADE for a live Solana Blink challenge. Every vote shifts live crowd conviction.",
+      "narration_lead": 0.25,
+      "narration_tail": 0.65,
+      "min_duration": 15.5,
+      "max_duration": 20.5,
+      "transition": "fade",
+      "transition_duration": 0.35,
+      "sfx": [
+        { "name": "click", "at": 2.0, "volume_db": -16.5 },
+        { "name": "chime", "at": 3.4, "volume_db": -17.0 },
+        { "name": "click", "at": 9.1, "volume_db": -16.5 }
+      ]
+    },
+    {
+      "type": "live_capture",
+      "chapter": "Brier & x402/MCP",
+      "show_chapter_bar": true,
+      "url": "https://proofcall.quiet-ledger-27a12e8884b5.workers.dev",
+      "actions": [
+        { "action": "goto", "url": "https://proofcall.quiet-ledger-27a12e8884b5.workers.dev", "wait_until": 0.6 },
+        { "action": "wait_for_selector", "selector": "body[data-hydrated='true']", "timeout": 15.0 },
+        { "action": "wait", "seconds": 0.4 },
+        { "action": "start_recording" },
+        { "action": "wait", "seconds": 0.2 },
+        { "action": "scroll", "y": 260, "duration": 0.3 },
+        { "action": "click", "selector": "[data-history-tab='resolved']", "move_duration": 0.25, "ripple_color": "#10B981", "wait_after": 0.2 },
+        { "action": "eval", "js": "window.__demoSetCursor && window.__demoSetCursor(64, 64, false);" },
+        { "action": "wait", "seconds": 5.2 },
+        { "action": "click", "selector": "#btn-open-protocols", "move_duration": 0.25, "ripple_color": "#10B981", "wait_after": 0.45 },
+        { "action": "wait", "seconds": 0.7 },
+        { "action": "click", "selector": "#btn-test-x402-402", "move_duration": 0.25, "ripple_color": "#F59E0B", "wait_after": 0.25 },
+        { "action": "eval", "js": "window.__demoSetCursor && window.__demoSetCursor(64, 64, false);" },
+        { "action": "wait", "seconds": 3.6 },
+        { "action": "click", "selector": "#btn-test-mcp", "move_duration": 0.25, "ripple_color": "#10B981", "wait_after": 0.2 },
+        { "action": "wait_for_selector", "selector": "#mcp-status-line[data-mcp-state='done']", "timeout": 10.0 },
+        { "action": "eval", "js": "window.__demoSetCursor && window.__demoSetCursor(64, 64, false);" },
+        { "action": "wait", "seconds": 0.6 },
+        { "action": "scroll", "container": ".drawer-body", "y": 340, "duration": 0.4 },
+        { "action": "wait", "seconds": 5.5 }
+      ],
+      "narration": "What separates ProofCall from hype bots is the live scoreboard. Mature calls auto-grade on CoinGecko candles with public Brier scores. External AI agents also connect via Developer Protocols. One click triggers a live HTTP 402 payment challenge over x402, lists all three MCP tools, and exposes the Solana Blink card.",
+      "narration_lead": 0.25,
+      "narration_tail": 0.65,
+      "min_duration": 22.0,
+      "max_duration": 26.5,
+      "transition": "fade",
+      "transition_duration": 0.35,
+      "sfx": [
+        { "name": "click", "at": 2.2, "volume_db": -16.5 },
+        { "name": "click", "at": 9.0, "volume_db": -16.5 },
+        { "name": "click", "at": 11.4, "volume_db": -16.5 },
+        { "name": "chime", "at": 12.0, "volume_db": -17.0 },
+        { "name": "click", "at": 16.5, "volume_db": -16.5 },
+        { "name": "chime", "at": 17.2, "volume_db": -17.0 }
+      ]
+    },
+    {
+      "type": "closing_card",
+      "chapter": "Try Live",
+      "show_chapter_bar": false,
+      "accent_color": "#10B981",
+      "bg_color": "#0B0D11",
+      "title": "PROOFCALL",
+      "headline": "Prove It Before The Candle Moves.",
+      "highlights": [
+        "Pre-Move Ed25519",
+        "Live Brier Grading",
+        "x402 + MCP + Blink"
+      ],
+      "url": "https://proofcall.quiet-ledger-27a12e8884b5.workers.dev",
+      "cta": "Data powered by CoinGecko · Live 24/7 on Solana",
+      "narration": "No hindsight alpha. Every call stamped pre-move and graded live. Try ProofCall today.",
+      "narration_lead": 0.25,
+      "narration_tail": 0.85,
+      "min_duration": 6.0,
+      "transition": "none",
+      "sfx": [
+        { "name": "chime", "at": 0.35, "volume_db": -16.5 }
+      ]
+    }
+  ]
+}
