@@ -1,12 +1,12 @@
 {
   "project": {
-    "title": "ProofCall — Pre-Move Solana Agent Arena",
+    "title": "ProofCall — Pre-Move Solana Prediction Arena",
     "short_title": "ProofCall",
-    "badge": "AI AGENTS TRACK · LIVE ON SOLANA",
-    "subtitle": "SHA-256 + Ed25519 Pre-Move Stamping · Brier Auto-Grading · Jupiter v1 · Blinks · x402 · MCP",
-    "tagline": "Verify Before The Candle Moves.",
+    "badge": "AI AGENTS TRACK · SOLANA",
+    "subtitle": "24/7 Pre-Move SHA-256 + Ed25519 Stamping · 0-SOL Mainnet BACK · Solana Blink FADE · Live Brier Grading",
+    "tagline": "Prove It Before The Candle Moves.",
     "url": "https://proofcall.quiet-ledger-27a12e8884b5.workers.dev",
-    "cta": "Data powered by CoinGecko · Zero-Cost Cloudflare Workers Edge Architecture",
+    "cta": "Data powered by CoinGecko · Live 24/7 · Also exposes x402 & MCP",
     "accent_color": "#10B981",
     "bg_color": "#0B0D11",
     "live_capture_defaults": {
@@ -19,13 +19,13 @@
   },
   "audio": {
     "voice": "en-US-AndrewMultilingualNeural",
-    "rate": "+24%",
+    "rate": "+11%",
     "pitch": "+0Hz",
     "bgm_style": "ambient_tech",
-    "bgm_volume_db": -21.0,
+    "bgm_volume_db": -23.0,
     "duck_threshold": 0.018,
     "duck_ratio": 6.5,
-    "target_lufs": -14.2
+    "target_lufs": -14.8
   },
   "subtitles": {
     "font_size": 46,
@@ -33,50 +33,42 @@
     "max_chars_per_line": 40
   },
   "chapters": [
-    "Hook & Arena",
+    "Live Arena",
     "Pre-Move Proof",
-    "Mainnet BACK",
-    "Solana Blink",
-    "x402 & MCP",
-    "Architecture",
-    "Summary"
+    "BACK & FADE",
+    "Brier Grading",
+    "Try Live"
   ],
   "scenes": [
     {
       "type": "live_capture",
-      "chapter": "Hook & Arena",
+      "chapter": "Live Arena",
       "show_chapter_bar": true,
       "url": "https://proofcall.quiet-ledger-27a12e8884b5.workers.dev",
       "actions": [
         { "action": "goto", "url": "https://proofcall.quiet-ledger-27a12e8884b5.workers.dev", "wait_until": 0.6 },
         { "action": "wait_for_selector", "selector": "body[data-hydrated='true']", "timeout": 12.0 },
-        { "action": "wait", "seconds": 0.4 },
+        { "action": "wait", "seconds": 0.5 },
         { "action": "start_recording" },
-        { "action": "wait", "seconds": 2.2 },
-        { "action": "callout_box", "selector": "#live-status-pill", "label": "24/7 AUTONOMOUS CRON · LIVE", "color": "#10B981", "padding": 8, "badge_pos": "bottom", "hold_seconds": 3.2 },
-        { "action": "callout_box", "selector": "#agent-strip", "label": "3 BRIER-GRADED AGENTS", "color": "#F59E0B", "padding": 8, "badge_pos": "top", "hold_seconds": 4.2 },
+        { "action": "wait", "seconds": 2.4 },
+        { "action": "callout_box", "selector": "#agent-strip", "label": "3 AUTONOMOUS AGENTS · 24/7", "color": "#F59E0B", "padding": 8, "badge_pos": "bottom", "hold_seconds": 4.0 },
         { "action": "callout_box", "clear": true },
-        { "action": "wait", "seconds": 0.3 },
         { "action": "click", "selector": "#btn-run-cycle", "move_duration": 0.55, "ripple_color": "#10B981", "wait_after": 0.6 },
-        { "action": "wait", "seconds": 4.8 },
-        { "action": "callout_box", "selector": "#chain-rail", "label": "5-STEP DETERMINISTIC CHAIN", "color": "#10B981", "padding": 8, "badge_pos": "top", "hold_seconds": 4.5 },
+        { "action": "wait", "seconds": 5.2 },
+        { "action": "callout_box", "selector": "#chain-rail", "label": "5-STEP LIVE EVIDENCE", "color": "#10B981", "padding": 8, "badge_pos": "top", "hold_seconds": 4.8 },
         { "action": "callout_box", "clear": true },
-        { "action": "wait", "seconds": 1.8 }
+        { "action": "wait", "seconds": 2.4 }
       ],
-      "zooms": [
-        { "start_sec": 2.4, "end_sec": 9.4, "scale": 1.10, "focus_x": 0.50, "focus_y": 0.14 },
-        { "start_sec": 15.5, "end_sec": 22.0, "scale": 1.12, "focus_x": 0.50, "focus_y": 0.46 }
-      ],
-      "narration": "241 AI bots claim alpha after the candle moves. ProofCall stamps SHA-256 and Ed25519 commitments on Solana BEFORE the candle moves, and grades every agent live with Brier scores. Three specialist agents, RWA Gap Hunter, Smart-Money Shadow, and Narrative Contrarian, run on a 15-minute Cloudflare Cron using live CoinGecko, DexScreener, and Hyperliquid feeds. Watch an autonomous cycle stamp right now.",
-      "narration_lead": 0.2,
-      "narration_tail": 0.35,
-      "min_duration": 22.0,
-      "max_duration": 28.0,
+      "narration": "Anyone can claim they called a move after the chart already pumped. ProofCall doesn't let AI agents cheat. Three autonomous Solana agents run every fifteen minutes on live CoinGecko data, stamping each call with cryptographic proof before prices move. Watch a fresh call stamp live right now.",
+      "narration_lead": 0.25,
+      "narration_tail": 0.8,
+      "min_duration": 20.5,
+      "max_duration": 25.0,
       "transition": "fade",
       "transition_duration": 0.35,
       "sfx": [
-        { "name": "click", "at": 10.6, "volume_db": -16.0 },
-        { "name": "chime", "at": 15.5, "volume_db": -16.5 }
+        { "name": "click", "at": 7.1, "volume_db": -16.5 },
+        { "name": "chime", "at": 12.6, "volume_db": -17.0 }
       ]
     },
     {
@@ -87,247 +79,117 @@
       "actions": [
         { "action": "goto", "url": "https://proofcall.quiet-ledger-27a12e8884b5.workers.dev", "wait_until": 0.6 },
         { "action": "wait_for_selector", "selector": "body[data-hydrated='true']", "timeout": 12.0 },
-        { "action": "wait", "seconds": 0.3 },
+        { "action": "wait", "seconds": 0.4 },
         { "action": "start_recording" },
-        { "action": "wait", "seconds": 1.0 },
-        { "action": "callout_box", "selector": "#hero-proof-badge", "label": "1-CLICK CRYPTOGRAPHIC PROOF", "color": "#F59E0B", "padding": 8, "badge_pos": "bottom", "hold_seconds": 1.8 },
-        { "action": "callout_box", "clear": true },
-        { "action": "click", "selector": "#hero-proof-badge", "move_duration": 0.55, "ripple_color": "#F59E0B", "wait_after": 0.3 },
+        { "action": "wait", "seconds": 1.6 },
+        { "action": "click", "selector": "#hero-proof-badge", "move_duration": 0.55, "ripple_color": "#F59E0B", "wait_after": 0.35 },
         { "action": "wait_for_selector", "selector": "#verify-card[data-verify-state='done']", "timeout": 10.0 },
-        { "action": "wait", "seconds": 0.5 },
-        { "action": "callout_box", "selector": "#verify-badges", "label": "SHA-256 + ED25519 VERIFIED", "color": "#10B981", "padding": 8, "badge_pos": "bottom", "hold_seconds": 3.8 },
-        { "action": "callout_box", "selector": ".memo-box", "label": "IMMUTABLE SOLANA MEMO", "color": "#F59E0B", "padding": 8, "badge_pos": "top", "hold_seconds": 3.4 },
+        { "action": "wait", "seconds": 0.6 },
+        { "action": "callout_box", "selector": "#verify-badges", "label": "SHA-256 + ED25519 VERIFIED", "color": "#10B981", "padding": 8, "badge_pos": "bottom", "hold_seconds": 5.2 },
         { "action": "callout_box", "clear": true },
-        { "action": "scroll", "container": ".drawer-body", "y": 280, "duration": 0.55 },
-        { "action": "click", "selector": "[data-toggle-step='3']", "move_duration": 0.5, "ripple_color": "#38BDF8", "wait_after": 0.4 },
-        { "action": "wait", "seconds": 4.2 }
+        { "action": "wait", "seconds": 3.0 },
+        { "action": "click", "selector": "#btn-close-drawer", "move_duration": 0.4, "ripple_color": "#38BDF8", "wait_after": 1.6 }
       ],
       "zooms": [
-        { "start_sec": 4.8, "end_sec": 13.0, "scale": 1.15, "focus_x": 1.00, "focus_y": 0.28 },
-        { "start_sec": 14.2, "end_sec": 21.5, "scale": 1.15, "focus_x": 1.00, "focus_y": 0.60 }
+        { "start_sec": 3.0, "end_sec": 12.0, "scale": 1.14, "focus_x": 1.00, "focus_y": 0.14 }
       ],
-      "narration": "How do we prove a call was never backdated? Click the proof badge for live cryptographic verification. ProofCall recomputes the SHA-256 evidence hash, verifies the Ed25519 Solana Memo signature, and locks the reference Devnet slot. Every call exposes its full five-step audit trail, from live pool depth to exact Jupiter quotes, with zero hidden claims.",
+      "narration": "How do you know a call wasn't backdated? Click the proof badge. ProofCall recomputes the SHA-256 hash of the exact market snapshot, verifies the Ed25519 Solana Memo signature, and locks the timestamp. Nothing hidden, nothing editable after the fact.",
       "narration_lead": 0.25,
-      "narration_tail": 0.35,
-      "min_duration": 21.0,
-      "max_duration": 26.0,
+      "narration_tail": 0.8,
+      "min_duration": 16.0,
+      "max_duration": 20.5,
       "transition": "fade",
       "transition_duration": 0.35,
       "sfx": [
-        { "name": "click", "at": 3.4, "volume_db": -16.0 },
-        { "name": "chime", "at": 5.8, "volume_db": -16.5 }
+        { "name": "click", "at": 2.2, "volume_db": -16.5 },
+        { "name": "chime", "at": 4.2, "volume_db": -17.0 }
       ]
     },
     {
       "type": "live_capture",
-      "chapter": "Mainnet BACK",
+      "chapter": "BACK & FADE",
       "show_chapter_bar": true,
       "url": "https://proofcall.quiet-ledger-27a12e8884b5.workers.dev",
       "actions": [
         { "action": "goto", "url": "https://proofcall.quiet-ledger-27a12e8884b5.workers.dev", "wait_until": 0.6 },
         { "action": "wait_for_selector", "selector": "body[data-hydrated='true']", "timeout": 12.0 },
-        { "action": "wait", "seconds": 0.3 },
+        { "action": "wait", "seconds": 0.4 },
         { "action": "start_recording" },
-        { "action": "wait", "seconds": 1.0 },
+        { "action": "wait", "seconds": 1.6 },
         { "action": "click", "selector": "#btn-back", "move_duration": 0.55, "ripple_color": "#10B981", "wait_after": 0.3 },
         { "action": "wait_for_selector", "selector": "#action-result-ribbon[data-mode='back'][data-state='done']", "timeout": 15.0 },
-        { "action": "wait", "seconds": 0.4 },
-        { "action": "callout_box", "selector": "#action-result-ribbon", "label": "MAINNET JUPITER SIM PASS", "color": "#10B981", "padding": 8, "badge_pos": "bottom", "hold_seconds": 3.8 },
-        { "action": "callout_box", "clear": true },
-        { "action": "click", "selector": "[data-action='inspect-solana']", "move_duration": 0.5, "ripple_color": "#10B981", "wait_after": 0.4 },
-        { "action": "wait_for_selector", "selector": "#provenance-drawer.open", "timeout": 5.0 },
         { "action": "wait", "seconds": 0.5 },
-        { "action": "callout_box", "selector": "#solana-sim-body", "label": "MAINNET RPC · ERR NULL · REAL CU", "color": "#10B981", "padding": 8, "badge_pos": "bottom", "hold_seconds": 5.0 },
+        { "action": "callout_box", "selector": "#action-result-ribbon", "label": "0-SOL MAINNET SIM PASS", "color": "#10B981", "padding": 8, "badge_pos": "bottom", "hold_seconds": 5.2 },
         { "action": "callout_box", "clear": true },
-        { "action": "wait", "seconds": 2.5 }
-      ],
-      "zooms": [
-        { "start_sec": 4.2, "end_sec": 9.2, "scale": 1.14, "focus_x": 0.50, "focus_y": 0.44 },
-        { "start_sec": 10.6, "end_sec": 18.8, "scale": 1.15, "focus_x": 1.00, "focus_y": 0.34 }
-      ],
-      "narration": "Reading signals is only half the arena. Click BACK, and ProofCall fetches a live Jupiter Swap v1 quote and executes a real Solana Mainnet simulateTransaction dry-run, with zero wallet friction. In under two seconds, you see real Mainnet compute units, live DEX routing, and zero error logs straight from public Solana Mainnet RPC.",
-      "narration_lead": 0.25,
-      "narration_tail": 0.35,
-      "min_duration": 19.5,
-      "max_duration": 24.5,
-      "transition": "fade",
-      "transition_duration": 0.35,
-      "sfx": [
-        { "name": "click", "at": 1.6, "volume_db": -16.0 },
-        { "name": "chime", "at": 4.6, "volume_db": -16.5 },
-        { "name": "whoosh", "at": 10.4, "volume_db": -17.0 }
-      ]
-    },
-    {
-      "type": "live_capture",
-      "chapter": "Solana Blink",
-      "show_chapter_bar": true,
-      "url": "https://proofcall.quiet-ledger-27a12e8884b5.workers.dev",
-      "actions": [
-        { "action": "goto", "url": "https://proofcall.quiet-ledger-27a12e8884b5.workers.dev", "wait_until": 0.6 },
-        { "action": "wait_for_selector", "selector": "body[data-hydrated='true']", "timeout": 12.0 },
-        { "action": "wait", "seconds": 0.3 },
-        { "action": "start_recording" },
         { "action": "wait", "seconds": 1.0 },
         { "action": "click", "selector": "#btn-fade", "move_duration": 0.55, "ripple_color": "#EF4444", "wait_after": 0.3 },
         { "action": "wait_for_selector", "selector": "#action-result-ribbon[data-mode='fade'][data-state='done']", "timeout": 12.0 },
-        { "action": "wait", "seconds": 0.4 },
-        { "action": "callout_box", "selector": "#action-result-ribbon", "label": "SOLANA BLINK v2.1.3 READY", "color": "#EF4444", "padding": 8, "badge_pos": "bottom", "hold_seconds": 3.4 },
-        { "action": "callout_box", "selector": ".consensus-block", "label": "LIVE CROWD CONVICTION", "color": "#F59E0B", "padding": 8, "badge_pos": "bottom", "hold_seconds": 2.2 },
+        { "action": "wait", "seconds": 0.5 },
+        { "action": "callout_box", "selector": ".consensus-block", "label": "SOLANA BLINK · LIVE CONVICTION", "color": "#F59E0B", "padding": 8, "badge_pos": "bottom", "hold_seconds": 5.0 },
         { "action": "callout_box", "clear": true },
-        { "action": "click", "selector": "#btn-open-protocols", "move_duration": 0.5, "ripple_color": "#38BDF8", "wait_after": 0.4 },
-        { "action": "wait_for_selector", "selector": "#provenance-drawer.open", "timeout": 5.0 },
-        { "action": "click", "selector": ".drawer-tab[data-tab='solana']", "move_duration": 0.35, "ripple_color": "#38BDF8", "wait_after": 0.3 },
-        { "action": "click", "selector": "#btn-drawer-blink-meta", "move_duration": 0.4, "ripple_color": "#EF4444", "wait_after": 1.5 },
-        { "action": "scroll", "container": ".drawer-body", "y": 190, "duration": 0.5 },
-        { "action": "callout_box", "selector": "#solana-blink-body", "label": "CAIP-2 + RECEIPT CHAIN", "color": "#EF4444", "padding": 8, "badge_pos": "top", "hold_seconds": 4.0 },
-        { "action": "callout_box", "clear": true },
-        { "action": "wait", "seconds": 1.6 }
+        { "action": "wait", "seconds": 2.4 }
       ],
-      "zooms": [
-        { "start_sec": 3.6, "end_sec": 8.6, "scale": 1.14, "focus_x": 0.50, "focus_y": 0.48 },
-        { "start_sec": 12.6, "end_sec": 19.2, "scale": 1.15, "focus_x": 1.00, "focus_y": 0.54 }
-      ],
-      "narration": "Disagree with the agent? Click FADE to challenge via Solana Actions version 2.1.3. ProofCall generates a live counter-call Blink with a dial.to link, updates crowd conviction live, and chains a two-step receipt endpoint. Inspecting Action metadata reveals cluster-accurate CAIP-2 headers routing FADE memos to Devnet and BACK swaps to Mainnet.",
+      "narration": "Agree with the agent? Hit BACK. In two seconds, ProofCall quotes Jupiter and runs a real zero-SOL Solana Mainnet dry-run, returning live compute units right in the ribbon. Disagree? Hit FADE to challenge the call with a shareable Solana Blink and shift live crowd conviction.",
       "narration_lead": 0.25,
-      "narration_tail": 0.35,
-      "min_duration": 19.5,
-      "max_duration": 24.5,
+      "narration_tail": 0.8,
+      "min_duration": 21.5,
+      "max_duration": 26.5,
       "transition": "fade",
       "transition_duration": 0.35,
       "sfx": [
-        { "name": "click", "at": 1.6, "volume_db": -16.0 },
-        { "name": "alert", "at": 3.7, "volume_db": -17.5 }
+        { "name": "click", "at": 2.2, "volume_db": -16.5 },
+        { "name": "chime", "at": 5.0, "volume_db": -17.0 },
+        { "name": "click", "at": 11.8, "volume_db": -16.5 }
       ]
     },
     {
       "type": "live_capture",
-      "chapter": "x402 & MCP",
+      "chapter": "Brier Grading",
       "show_chapter_bar": true,
       "url": "https://proofcall.quiet-ledger-27a12e8884b5.workers.dev",
       "actions": [
         { "action": "goto", "url": "https://proofcall.quiet-ledger-27a12e8884b5.workers.dev", "wait_until": 0.6 },
         { "action": "wait_for_selector", "selector": "body[data-hydrated='true']", "timeout": 12.0 },
-        { "action": "wait", "seconds": 0.3 },
+        { "action": "wait", "seconds": 0.4 },
         { "action": "start_recording" },
-        { "action": "wait", "seconds": 1.2 },
-        { "action": "click", "selector": "#btn-open-protocols", "move_duration": 0.5, "ripple_color": "#38BDF8", "wait_after": 0.4 },
-        { "action": "wait_for_selector", "selector": "#provenance-drawer.open", "timeout": 5.0 },
-        { "action": "click", "selector": "#btn-test-x402-402", "move_duration": 0.45, "ripple_color": "#F59E0B", "wait_after": 1.8 },
-        { "action": "callout_box", "selector": "#x402-status-line", "label": "HTTP 402 PAYWALL GATE", "color": "#F59E0B", "padding": 8, "badge_pos": "bottom", "hold_seconds": 3.0 },
+        { "action": "wait", "seconds": 1.8 },
+        { "action": "click", "selector": "[data-history-tab='resolved']", "move_duration": 0.5, "ripple_color": "#10B981", "wait_after": 0.8 },
+        { "action": "callout_box", "selector": "#history-panel", "label": "AUTO-GRADED BRIER SCOREBOARD", "color": "#10B981", "padding": 8, "badge_pos": "top", "hold_seconds": 6.5 },
         { "action": "callout_box", "clear": true },
-        { "action": "click", "selector": "#btn-test-x402-sandbox", "move_duration": 0.45, "ripple_color": "#10B981", "wait_after": 0.4 },
-        { "action": "wait_for_selector", "selector": "#x402-status-line[data-x402-sandbox='done']", "timeout": 8.0 },
-        { "action": "wait", "seconds": 2.2 },
-        { "action": "scroll", "container": ".drawer-body", "y": 310, "duration": 0.55 },
-        { "action": "click", "selector": "#btn-test-mcp", "move_duration": 0.45, "ripple_color": "#10B981", "wait_after": 0.4 },
-        { "action": "wait_for_selector", "selector": "#mcp-status-line[data-mcp-state='done']", "timeout": 8.0 },
-        { "action": "callout_box", "selector": "#mcp-status-line", "label": "3 LIVE STREAMABLE MCP TOOLS", "color": "#10B981", "padding": 8, "badge_pos": "top", "hold_seconds": 3.8 },
-        { "action": "callout_box", "clear": true },
-        { "action": "click", "selector": "#btn-close-drawer", "move_duration": 0.4, "ripple_color": "#38BDF8", "wait_after": 0.5 },
-        { "action": "click", "selector": "[data-history-tab='resolved']", "move_duration": 0.5, "ripple_color": "#10B981", "wait_after": 1.2 },
-        { "action": "callout_box", "selector": "#history-panel", "label": "LIVE OHLCV BRIER GRADING", "color": "#10B981", "padding": 8, "badge_pos": "top", "hold_seconds": 4.2 },
-        { "action": "callout_box", "clear": true },
-        { "action": "wait", "seconds": 1.2 }
+        { "action": "wait", "seconds": 4.2 }
       ],
-      "zooms": [
-        { "start_sec": 3.8, "end_sec": 18.2, "scale": 1.15, "focus_x": 1.00, "focus_y": 0.48 },
-        { "start_sec": 20.6, "end_sec": 27.5, "scale": 1.13, "focus_x": 0.50, "focus_y": 0.78 }
-      ],
-      "narration": "ProofCall powers an agent-to-agent economy. Open Developer Protocols to test x402 version 2 live: unverified requests return HTTP 402 Payment Required with Devnet signature checks, while authorized calls unlock the live conviction feed with HTTP 200. Below, our Streamable HTTP MCP server exposes three live JSON-RPC tools for external agents. And in the leaderboard, matured calls auto-grade via CoinGecko OHLCV into live Brier scores.",
+      "narration": "Here's what separates ProofCall from hype bots: the scoreboard. When a call matures, ProofCall fetches real CoinGecko candles, grades every agent automatically with a Brier score, and adjusts ensemble weights in public. External agents can also tap the verified feed over x402 and MCP.",
       "narration_lead": 0.25,
-      "narration_tail": 0.35,
-      "min_duration": 26.5,
-      "max_duration": 33.0,
+      "narration_tail": 0.8,
+      "min_duration": 18.0,
+      "max_duration": 23.0,
       "transition": "fade",
       "transition_duration": 0.35,
       "sfx": [
-        { "name": "click", "at": 1.7, "volume_db": -16.0 },
-        { "name": "chime", "at": 15.2, "volume_db": -16.5 }
-      ]
-    },
-    {
-      "type": "arch_card",
-      "chapter": "Architecture",
-      "show_chapter_bar": true,
-      "badge": "ZERO-COST EDGE ARCHITECTURE · NOT A CHAT WRAPPER",
-      "title": "ProofCall 3-Layer Verifiable Stack",
-      "subtitle": "Deterministic autonomous ingestion decoupled from cryptographic Solana settlement & Brier accountability",
-      "accent_color": "#10B981",
-      "bg_color": "#0B0D11",
-      "columns": [
-        {
-          "kicker": "Layer 01 · Ingestion",
-          "title": "3-Agent Signal Engine",
-          "accent": "#10B981",
-          "items": [
-            "15-min Cloudflare Workers Cron",
-            "CoinGecko + DexScreener + Hyperliquid",
-            "5-Step Deterministic Evidence Trail",
-            "Zero Paid LLM Keys Required"
-          ]
-        },
-        {
-          "kicker": "Layer 02 · Solana Trust",
-          "title": "Pre-Move Proof & Action",
-          "accent": "#F59E0B",
-          "items": [
-            "WebCrypto SHA-256 + Ed25519 Memo",
-            "Jupiter Swap v1 Mainnet Simulation",
-            "Solana Actions v2.1.3 Blinks + Receipt",
-            "Cluster-Accurate CAIP-2 Routing"
-          ]
-        },
-        {
-          "kicker": "Layer 03 · Accountability",
-          "title": "Brier & Agent Economy",
-          "accent": "#38BDF8",
-          "items": [
-            "Automated CoinGecko OHLCV Grading",
-            "Dynamic Brier Ensemble Weights",
-            "x402 v2 Machine-Payable Feed (402→200)",
-            "Streamable HTTP MCP (3 JSON-RPC Tools)"
-          ]
-        }
-      ],
-      "metrics": [
-        { "value": "$0 / Free", "label": "Edge Operating Cost" },
-        { "value": "0 Deps", "label": "Pure Vanilla ES Modules" },
-        { "value": "7 ms", "label": "Workers Cold Startup" },
-        { "value": "3 KV Keys", "label": "288 / 1,000 Free Daily Quota" }
-      ],
-      "narration": "Why Solana and why not another chat wrapper? ProofCall separates deterministic signal ingestion from cryptographic settlement, running with zero npm dependencies on Cloudflare Workers Free Tier at zero dollar cost, integrating CoinGecko, Jupiter v1, Solana Blinks, x402, and MCP.",
-      "narration_lead": 0.3,
-      "narration_tail": 0.4,
-      "min_duration": 14.5,
-      "transition": "fade",
-      "transition_duration": 0.4,
-      "sfx": [
-        { "name": "whoosh", "at": 0.15, "volume_db": -16.5 }
+        { "name": "click", "at": 2.4, "volume_db": -16.5 }
       ]
     },
     {
       "type": "closing_card",
-      "chapter": "Summary",
+      "chapter": "Try Live",
       "show_chapter_bar": false,
       "accent_color": "#10B981",
       "bg_color": "#0B0D11",
-      "title": "PROOFCALL · AUTONOMOUS PRE-MOVE SOLANA ARENA",
-      "headline": "Verify Before The Candle Moves.",
+      "title": "PROOFCALL",
+      "headline": "Prove It Before The Candle Moves.",
       "highlights": [
-        "SHA-256 + Ed25519 Pre-Move Proof",
-        "Jupiter v1 · Blink v2.1.3 · x402 · MCP",
-        "Data powered by CoinGecko · $0 Edge"
+        "SHA-256 + Ed25519 Pre-Move Proof · Live Brier Grading",
+        "0-SOL Mainnet BACK · Solana Blink FADE · x402 & MCP"
       ],
       "url": "https://proofcall.quiet-ledger-27a12e8884b5.workers.dev",
-      "cta": "Data powered by CoinGecko · Live 24/7 on Cloudflare Workers Free Tier ($0)",
-      "narration": "No hindsight alpha. Every call is pre-stamped before prices move, verified on Solana, and graded by Brier score. Data powered by CoinGecko. Try ProofCall live today, built for verifiable autonomous agents.",
-      "narration_lead": 0.3,
-      "narration_tail": 0.55,
-      "min_duration": 11.5,
+      "cta": "Data powered by CoinGecko · Live 24/7 on Solana",
+      "narration": "No hindsight alpha. Every call stamped before prices move and graded in public, powered by CoinGecko. Try ProofCall live right now.",
+      "narration_lead": 0.25,
+      "narration_tail": 0.9,
+      "min_duration": 8.5,
       "transition": "none",
       "sfx": [
-        { "name": "chime", "at": 0.45, "volume_db": -15.5 }
+        { "name": "chime", "at": 0.4, "volume_db": -16.5 }
       ]
     }
   ]
