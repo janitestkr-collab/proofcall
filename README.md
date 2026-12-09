@@ -3,7 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 
 > **Live Deployment:** [https://proofcall.quiet-ledger-27a12e8884b5.workers.dev](https://proofcall.quiet-ledger-27a12e8884b5.workers.dev)  
-> **YouTube Demo (v2):** [https://youtu.be/at14-aHnBgs](https://youtu.be/at14-aHnBgs)  
+> **YouTube Demo (v2):** [https://youtu.be/86kRjFb1-Bc](https://youtu.be/86kRjFb1-Bc)  
 > **Market Data:** [Data powered by CoinGecko](https://www.coingecko.com/en/api)
 
 ![Architecture](docs/architecture.svg)
