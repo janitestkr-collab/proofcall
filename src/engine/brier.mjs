@@ -1,3 +1,4 @@
+import { proofPrice } from '../contracts/schema.mjs';
 /**
  * ProofCall Brier Score & Exponential Moving Average (EMA) Calibration Engine
  * Pure deterministic scoring with bounded agent weights [0.15, 0.65].
@@ -42,6 +43,10 @@ export function gradeCallAgainstPrice(call, exitPriceUsd, ohlcvMeta = {}) {
     throw new Error('Cannot grade call: invalid exitPriceUsd');
   }
 
+  if (!['LONG', 'SHORT'].includes(call.direction)) throw new Error('Cannot grade call: invalid direction');
+  if (!Number.isFinite(call.confidence) || call.confidence < 0 || call.confidence > 1) {
+    throw new Error('Cannot grade call: invalid confidence');
+  }
   const returnBps = Math.round(((exit - entry) / entry) * 10000);
   const isLong = call.direction === 'LONG';
   const isWin = isLong ? exit > entry : exit < entry;
@@ -51,7 +56,7 @@ export function gradeCallAgainstPrice(call, exitPriceUsd, ohlcvMeta = {}) {
   const resolvedAt = ohlcvMeta.resolvedAt || new Date().toISOString();
 
   return {
-    exitPriceUsd: Number(exit.toFixed(8)),
+    exitPriceUsd: proofPrice(exit),
     returnBps,
     directionalReturnBps: isLong ? returnBps : -returnBps,
     outcome,

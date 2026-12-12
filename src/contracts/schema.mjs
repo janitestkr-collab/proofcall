@@ -180,6 +180,12 @@ export async function sha256Hex(input) {
     .join('');
 }
 
+// Preserve the original eight-decimal wire format except for sub-satoshi prices.
+export function proofPrice(value) {
+  const n = Number(value);
+  return n > 0 && n < 1e-8 ? Number(n.toPrecision(12)) : Number(n.toFixed(8));
+}
+
 export function formatFixedSafe(value, digits = 4) {
   const n = Number(value);
   if (!Number.isFinite(n)) return '0';
@@ -227,7 +233,7 @@ export async function buildCommitmentProofPayload(callDraft) {
         direction: callDraft.direction,
         horizonMinutes: callDraft.horizonMinutes,
         confidence: Number(Number(callDraft.confidence).toFixed(4)),
-        entryPriceUsd: Number(Number(callDraft.entryPriceUsd).toFixed(8)),
+        entryPriceUsd: proofPrice(callDraft.entryPriceUsd),
         gapBps: Math.round(Number(callDraft.gapBps || 0)),
         createdAt: callDraft.createdAt,
         expiresAt: callDraft.expiresAt,
@@ -248,7 +254,7 @@ export async function buildCommitmentProofPayload(callDraft) {
         direction: callDraft.direction,
         horizonMinutes: callDraft.horizonMinutes,
         confidence: Number(Number(callDraft.confidence).toFixed(4)),
-        entryPriceUsd: Number(Number(callDraft.entryPriceUsd).toFixed(8)),
+        entryPriceUsd: proofPrice(callDraft.entryPriceUsd),
         gapBps: Math.round(Number(callDraft.gapBps || 0)),
         thesis: String(callDraft.thesis || ''),
         createdAt: callDraft.createdAt,
@@ -263,7 +269,7 @@ export async function buildCommitmentProofPayload(callDraft) {
   const evidenceHash = await sha256Hex(JSON.stringify(canonicalObject));
   const shortHash = evidenceHash.slice(0, 16);
   const agentTag = String(callDraft.agentId || 'agent').slice(0, 12);
-  const entryStr = formatFixedSafe(callDraft.entryPriceUsd, callDraft.entryPriceUsd < 1 ? 6 : 2);
+  const entryStr = callDraft.entryPriceUsd > 0 && callDraft.entryPriceUsd < 1e-8 ? String(proofPrice(callDraft.entryPriceUsd)) : formatFixedSafe(callDraft.entryPriceUsd, callDraft.entryPriceUsd < 1 ? 6 : 2);
   const confStr = formatFixedSafe(callDraft.confidence, 2);
   const memo = `PROOFCALL|v1|COMMIT|${callDraft.id}|${agentTag}|${callDraft.symbol}|${callDraft.direction}|${entryStr}|${confStr}|${shortHash}`;
   return {
@@ -284,13 +290,13 @@ export async function buildResolveProofPayload(call, resolution) {
     callId: call.id,
     commitHash: call.evidenceHash,
     outcome: resolution.outcome,
-    exitPriceUsd: Number(Number(resolution.exitPriceUsd).toFixed(8)),
+    exitPriceUsd: proofPrice(resolution.exitPriceUsd),
     returnBps: Math.round(Number(resolution.returnBps || 0)),
     brierScore: Number(Number(resolution.brierScore).toFixed(4)),
     resolvedAt: resolution.resolvedAt,
   };
   const resolveHash = await sha256Hex(JSON.stringify(canonicalObject));
-  const exitStr = formatFixedSafe(resolution.exitPriceUsd, resolution.exitPriceUsd < 1 ? 6 : 2);
+  const exitStr = resolution.exitPriceUsd > 0 && resolution.exitPriceUsd < 1e-8 ? String(proofPrice(resolution.exitPriceUsd)) : formatFixedSafe(resolution.exitPriceUsd, resolution.exitPriceUsd < 1 ? 6 : 2);
   const brierStr = formatFixedSafe(resolution.brierScore, 4);
   const memo = `PROOFCALL|v1|RESOLVE|${call.id}|${resolution.outcome}|${exitStr}|${brierStr}|${resolveHash.slice(0, 16)}`;
   return {

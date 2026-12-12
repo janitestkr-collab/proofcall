@@ -5,11 +5,11 @@
 
 import {
   APP_META,
+  AGENT_MAP,
   SOLANA_NETWORKS,
   buildResolveProofPayload,
   errorPayload,
   estimateSwapUsdValue,
-  isValidSolanaBase58,
 } from './contracts/schema.mjs';
 import { createCoinGeckoClient } from './clients/coingecko.mjs';
 import { createKvStore } from './storage/kv-store.mjs';
@@ -24,6 +24,7 @@ import {
 } from './solana/ed25519-memo.mjs';
 import {
   buildAndSimulateBackSwap,
+  isValidWallet,
   getJupiterQuote,
 } from './solana/jupiter.mjs';
 import {
@@ -77,6 +78,9 @@ function getRequestOrigin(request, env) {
 }
 
 const SECURITY_HEADERS = Object.freeze({
+  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://api.openai.com https://generativelanguage.googleapis.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+  'X-Frame-Options': 'DENY',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
 });
@@ -153,7 +157,26 @@ function createJupiterQuoteAdapter(env) {
     });
 }
 
+// Serialize KV read/modify/write sequences within this isolate. Concurrent calls for
+// the same agent share one result, while a different agent receives a retryable error.
+const activeTicks = new WeakMap();
 async function executeAutonomousTick(env, kvStore, { agentId = null, forceNewCall = true } = {}) {
+  const scope = env.PROOFCALL_KV || kvStore;
+  const active = activeTicks.get(scope);
+  if (active) {
+    if (active.agentId === agentId && active.forceNewCall === forceNewCall) return active.promise;
+    throw Object.assign(new Error('Another cycle is running.'), { code: 'CYCLE_BUSY' });
+  }
+  const promise = performTick(env, kvStore, agentId, forceNewCall);
+  activeTicks.set(scope, { promise, agentId, forceNewCall });
+  try {
+    return await promise;
+  } finally {
+    activeTicks.delete(scope);
+  }
+}
+
+async function performTick(env, kvStore, agentId, forceNewCall) {
   const cgClient = createCoinGeckoClient({ env });
   return runAutonomousTick({
     env,
@@ -177,21 +200,16 @@ async function runScheduledTick(env) {
 }
 
 async function safeParseJsonBody(request) {
-  const contentType = request.headers.get('content-type') || '';
-  if (!contentType.includes('application/json')) {
-    try {
-      const text = await request.text();
-      if (!text.trim()) return {};
-      return JSON.parse(text);
-    } catch {
-      return {};
-    }
+  const text = await request.text();
+  if (!text.trim()) return {};
+  let parsed;
+  if (text.length <= 16384) {
+    try { parsed = JSON.parse(text); } catch { /* handled below */ }
   }
-  try {
-    return await request.json();
-  } catch {
-    return {};
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw Object.assign(new Error('Expected a JSON object.'), { statusCode: 400 });
   }
+  return parsed;
 }
 
 async function buildFullCallVerification(call, env, includeLiveSigner = true, fallbackSignerMeta = null) {
@@ -207,6 +225,9 @@ async function buildFullCallVerification(call, env, includeLiveSigner = true, fa
     }
     resolveVerification = {
       resolveHashMatch: recomputedResolve.resolveHash === call.resolution.resolveHash,
+      memoMatch: Boolean(resolveTxCheck?.valid && resolveTxCheck.memo === recomputedResolve.memo),
+      candleTimestampSec: call.resolution.ohlcvCandleTimestamp ?? null,
+      source: call.resolution.ohlcvSource ?? null,
       expectedResolveMemo: recomputedResolve.memo,
       onchainStatus: resolveProof.onchainStatus || 'UNKNOWN',
       ed25519Verified: Boolean(resolveTxCheck?.ed25519Verified),
@@ -485,10 +506,17 @@ async function handleFetch(request, env = {}, ctx = null) {
       if (pathname === '/api/tick' && method === 'POST') {
         const kvStore = getKvStore(env);
         const body = await safeParseJsonBody(request);
-        const agentId = (body?.agentId || url.searchParams.get('agentId') || '').trim() || null;
+        const rawAgent = body?.agentId ?? url.searchParams.get('agentId') ?? '';
+        if (typeof rawAgent !== 'string' || (rawAgent.trim() && !Object.hasOwn(AGENT_MAP, rawAgent.trim()))) {
+          return jsonResponse(errorPayload('INVALID_AGENT', 'Choose an available agent.', 400), 400);
+        }
+        const agentId = rawAgent.trim() || null;
         const rawForce = body?.forceNewCall ?? url.searchParams.get('forceNewCall');
+      if (rawForce != null && ![false, true, 'false', 'true', '0', '1', 0, 1].includes(rawForce)) {
+          return jsonResponse(errorPayload('INVALID_FLAG', 'forceNewCall must be a boolean.', 400), 400);
+        }
         const forceNewCall =
-          rawForce === false || rawForce === 'false' || rawForce === '0' ? false : true;
+          rawForce === false || rawForce === 0 || rawForce === 'false' || rawForce === '0' ? false : true;
 
         const tickResult = await executeAutonomousTick(env, kvStore, {
           agentId,
@@ -531,11 +559,9 @@ async function handleFetch(request, env = {}, ctx = null) {
         }
 
         const body = await safeParseJsonBody(request);
-        const amountSol = body?.amountSol ?? url.searchParams.get('amountSol') ?? 0.05;
-        const userPublicKey = typeof body?.userPublicKey === 'string' && body.userPublicKey.trim()
-          ? body.userPublicKey.trim()
-          : null;
-        if (userPublicKey && !isValidSolanaBase58(userPublicKey)) {
+      const amountSol = Object.hasOwn(body, 'amountSol') ? body.amountSol : url.searchParams.get('amountSol') ?? 0.05;
+        const userPublicKey = body.userPublicKey ?? null;
+        if (userPublicKey !== null && !isValidWallet(userPublicKey)) {
           return jsonResponse(
             errorPayload('INVALID_WALLET', 'userPublicKey must be a valid Solana Base58 address', 400),
             400
@@ -544,9 +570,9 @@ async function handleFetch(request, env = {}, ctx = null) {
 
         const swap = await buildAndSimulateBackSwap({
           call,
-          amountSol: Number(amountSol),
+          amountSol,
           userPublicKey,
-          slippageBps: Number(body?.slippageBps || 100),
+          slippageBps: Object.hasOwn(body, 'slippageBps') ? body.slippageBps : 100,
           env,
         });
 
@@ -578,8 +604,8 @@ async function handleFetch(request, env = {}, ctx = null) {
         }
 
         const body = await safeParseJsonBody(request);
-        const rawWallet = typeof body?.userPublicKey === 'string' ? body.userPublicKey.trim() : '';
-        if (rawWallet && !isValidSolanaBase58(rawWallet)) {
+        const rawWallet = body.userPublicKey ?? null;
+        if (rawWallet !== null && !isValidWallet(rawWallet)) {
           return jsonResponse(
             errorPayload('INVALID_WALLET', 'userPublicKey must be a valid Solana Base58 address', 400),
             400
@@ -639,10 +665,15 @@ async function handleFetch(request, env = {}, ctx = null) {
         );
       }
     } catch (err) {
-      return jsonResponse(
-        errorPayload('INTERNAL_ERROR', err?.message || 'Unexpected worker error', 500),
-        500
-      );
+      if (err?.statusCode === 400) {
+        return jsonResponse(errorPayload('INVALID_REQUEST', err.message, 400), 400);
+    }
+    if (err?.code === 'CYCLE_BUSY') {
+        return jsonResponse(errorPayload('CYCLE_BUSY', 'Another cycle is running. Retry in a moment.', 429), 429, { 'Retry-After': '5' });
+      }
+      const wait = Math.max(1, Math.ceil(err?.retryAfterSec || 30));
+      return jsonResponse(errorPayload('UPSTREAM_UNAVAILABLE', `Market data is unavailable. Retry in ${wait}s.`, 503),
+        503, { 'Retry-After': String(wait) });
     }
 
     // -----------------------------------------------------------------------

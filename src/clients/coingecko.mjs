@@ -1628,17 +1628,20 @@ export function createCoinGeckoClient({
     poolAddress,
     beforeTimestampSec = null,
     fallbackMint = null,
-    fallbackCoinId = null
+    fallbackCoinId = null,
+    { settlement = false } = {}
   ) {
     const nowSec = Math.floor(Date.now() / 1000);
+    const targetMinute = Math.floor(Number(beforeTimestampSec) / 60) * 60;
+    if (settlement && (!Number.isSafeInteger(targetMinute) || targetMinute <= 0 || targetMinute + 60 > nowSec)) return null;
     const useBeforeParam =
       Number.isFinite(Number(beforeTimestampSec)) &&
       Number(beforeTimestampSec) > 0 &&
-      Math.abs(nowSec - Math.floor(Number(beforeTimestampSec))) > 120;
+      (settlement || Math.abs(nowSec - Math.floor(Number(beforeTimestampSec))) > 120);
     const beforeParam = useBeforeParam
       ? `&before_timestamp=${Math.floor(Number(beforeTimestampSec))}`
       : '';
-    const cacheTsKey = useBeforeParam ? Math.floor(Number(beforeTimestampSec)) : 'latest';
+    const cacheTsKey = settlement ? 'settle:' + targetMinute : useBeforeParam ? Math.floor(Number(beforeTimestampSec)) : 'latest';
 
     let res = null;
     if (poolAddress && isValidSolanaBase58(poolAddress)) {
@@ -1673,7 +1676,11 @@ export function createCoinGeckoClient({
 
       if (candles.length > 0) {
         let chosen = candles[0];
-        if (Number.isFinite(Number(beforeTimestampSec)) && Number(beforeTimestampSec) > 0) {
+        if (settlement) {
+          // CoinGecko timestamps are bucket starts. Only the complete expiry minute counts.
+          chosen = candles.find((c) => c[0] === targetMinute);
+          if (!chosen) return null;
+        } else if (Number.isFinite(Number(beforeTimestampSec)) && Number(beforeTimestampSec) > 0) {
           const targetTs = Math.floor(Number(beforeTimestampSec));
           const atOrBefore = candles.find((c) => c[0] <= targetTs);
           chosen = atOrBefore || candles[candles.length - 1];
@@ -1702,6 +1709,8 @@ export function createCoinGeckoClient({
     }
 
     // Fallback 1: live GeckoTerminal token spot price ONLY when pool OHLCV returned empty (skip if GT just 429'd)
+    // A fresh spot quote can be useful in a preview, never for historical scoring.
+    if (settlement) return null;
     if (fallbackMint && isValidSolanaBase58(fallbackMint) && res?.status !== 429) {
       const spotUrl = `${GECKOTERMINAL_BASE}/networks/solana/tokens/multi/${encodeURIComponent(fallbackMint)}`;
       const spotRes = await fetchJsonCached({

@@ -165,7 +165,9 @@ export async function verifyCallCommitment(call) {
     : call.commitmentPayload || call.memo || proof.memoText || proof.memo || null;
   const memoMatch = Boolean(memoText && memoText === recomputed.memo);
   const ed25519Verified = Boolean(txVerification?.ed25519Verified);
-  const verified = Boolean(sha256Match && memoMatch && ed25519Verified);
+  const signerMatch = Boolean(txVerification?.signerPublicKey &&
+    (!proof.signerPublicKey || txVerification.signerPublicKey === proof.signerPublicKey));
+  const verified = Boolean(sha256Match && memoMatch && ed25519Verified && txVerification?.valid && signerMatch);
 
   return {
     ok: verified,
@@ -175,6 +177,7 @@ export async function verifyCallCommitment(call) {
     direction: call.direction,
     agentId: call.agentId,
     sha256Match,
+    signerMatch,
     storedEvidenceHash: call.evidenceHash,
     recomputedEvidenceHash: recomputed.evidenceHash,
     expectedMemo: recomputed.memo,

@@ -111,8 +111,10 @@ export async function runAutonomousTick({
   // Phase A — Auto-Resolve matured OPEN calls (up to 3 per tick)
   // =========================================================================
   const expiredOpenCalls = calls
-    .filter((c) => c && c.status === 'OPEN' && Number.isFinite(Date.parse(c.expiresAt)) && Date.parse(c.expiresAt) <= nowMs)
-    .sort((a, b) => Date.parse(a.expiresAt) - Date.parse(b.expiresAt))
+    .filter((c) => c && c.status === 'OPEN' && Number.isFinite(Date.parse(c.expiresAt)) && Math.floor(Date.parse(c.expiresAt) / 60_000) * 60_000 + 60_000 <= nowMs)
+    // Rotate failed lookups behind untried calls so a quiet pool cannot starve the queue.
+    .sort((a, b) => (a.lastGradeAttemptMs || 0) - (b.lastGradeAttemptMs || 0) ||
+      Date.parse(a.expiresAt) - Date.parse(b.expiresAt))
     .slice(0, MAX_RESOLVE_PER_TICK);
 
   for (const call of expiredOpenCalls) {
@@ -122,10 +124,14 @@ export async function runAutonomousTick({
         call.poolAddress,
         expiresSec,
         call.mint,
-        call.coingeckoId
+        call.coingeckoId,
+        { settlement: true }
       );
-      if (!ohlcv || !Number.isFinite(ohlcv.closePriceUsd) || ohlcv.closePriceUsd <= 0) {
-        continue;
+      const requiredMinute = Math.floor(expiresSec / 60) * 60;
+      if (!ohlcv || !Number.isFinite(ohlcv.closePriceUsd) || ohlcv.closePriceUsd <= 0 ||
+          ohlcv.candleTimestampSec !== requiredMinute ||
+          !['coingecko-analyst-ohlcv-1m', 'geckoterminal-ohlcv-1m'].includes(ohlcv.ohlcvSource)) {
+        throw new Error('Awaiting the closed expiry-minute candle');
       }
 
       const resolution = gradeCallAgainstPrice(call, ohlcv.closePriceUsd, {
@@ -168,6 +174,7 @@ export async function runAutonomousTick({
         }
       }
 
+      delete call.lastGradeAttemptMs;
       call.status = 'RESOLVED';
       call.resolution = {
         ...resolution,
@@ -179,7 +186,8 @@ export async function runAutonomousTick({
       applyResolutionToCalibration(calibration, call, resolution);
       newlyResolvedCalls.push(call);
     } catch (err) {
-      resolveErrors.push({ callId: call.id, error: err?.message || 'OHLCV resolve error' });
+      call.lastGradeAttemptMs = nowMs;
+      resolveErrors.push({ callId: call.id, error: 'Expiry-minute candle or grade unavailable. Will retry.' });
     }
   }
 

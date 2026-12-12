@@ -9,6 +9,7 @@ import {
   CANONICAL_MINTS,
   buildCommitmentProofPayload,
   formatFixedSafe,
+  proofPrice,
   isValidSolanaBase58,
   validateCallRecord,
 } from '../contracts/schema.mjs';
@@ -238,7 +239,7 @@ async function runRwaGapHunter({ cgClient, jupiterQuoteFn, calibrationState, act
         // Sanity check: ignore malformed quote > 30% away from live DEX pool
         const deviationPct = Math.abs(jupPrice - tickerDetail.dexPriceUsd) / tickerDetail.dexPriceUsd;
         if (deviationPct <= 0.3) {
-          entryPriceUsd = Number(jupPrice.toFixed(8));
+          entryPriceUsd = proofPrice(jupPrice);
           effectiveGapBps = Math.round(
             ((entryPriceUsd - tickerDetail.referencePriceUsd) / tickerDetail.referencePriceUsd) * 10000
           );
@@ -367,8 +368,8 @@ async function runRwaGapHunter({ cgClient, jupiterQuoteFn, calibrationState, act
     direction,
     horizonMinutes: agentMeta.horizonMinutes,
     confidence,
-    entryPriceUsd: Number(entryPriceUsd.toFixed(8)),
-    referencePriceUsd: Number(tickerDetail.referencePriceUsd.toFixed(8)),
+    entryPriceUsd: proofPrice(entryPriceUsd),
+    referencePriceUsd: proofPrice(tickerDetail.referencePriceUsd),
     gapBps: effectiveGapBps,
     liquidityUsd: Number(tickerDetail.liquidityUsd.toFixed(2)),
     volume24hUsd: Number(tickerDetail.volume24hUsd.toFixed(2)),
@@ -635,8 +636,8 @@ async function runSmartMoneyShadow({ cgClient, calibrationState, activeSymbols =
     direction,
     horizonMinutes: agentMeta.horizonMinutes,
     confidence,
-    entryPriceUsd: Number(selected.priceUsd.toFixed(8)),
-    referencePriceUsd: Number(selected.priceUsd.toFixed(8)),
+    entryPriceUsd: proofPrice(selected.priceUsd),
+    referencePriceUsd: proofPrice(selected.priceUsd),
     gapBps,
     liquidityUsd: Number(selected.liquidityUsd.toFixed(2)),
     volume24hUsd: Number(selected.volume24hUsd.toFixed(2)),
@@ -881,8 +882,8 @@ async function runNarrativeContrarian({ cgClient, calibrationState, activeSymbol
     direction,
     horizonMinutes: agentMeta.horizonMinutes,
     confidence,
-    entryPriceUsd: Number(selected.priceUsd.toFixed(8)),
-    referencePriceUsd: Number(selected.priceUsd.toFixed(8)),
+    entryPriceUsd: proofPrice(selected.priceUsd),
+    referencePriceUsd: proofPrice(selected.priceUsd),
     gapBps,
     liquidityUsd: Number(selected.liquidityUsd.toFixed(2)),
     volume24hUsd: Number(selected.volume24hUsd.toFixed(2)),

@@ -3,6 +3,7 @@
  * Zero npm dependencies (pure ES Modules + Fetch).
  */
 
+import { base58Decode } from './ed25519-memo.mjs';
 import {
   CANONICAL_MINTS,
   SOLANA_NETWORKS,
@@ -54,6 +55,56 @@ function extractRouteLabels(quoteData) {
   return labels;
 }
 
+const jupiterCooldowns = new WeakMap();
+
+// Share a host's reset time between quotes and builds. Only a short delay merits
+// one inline retry. A long delay goes back to the caller as Retry-After.
+async function requestJupiter(fetchImpl, path, options, timeoutMs, parse) {
+  if (!jupiterCooldowns.has(fetchImpl)) jupiterCooldowns.set(fetchImpl, new Map());
+  const hosts = jupiterCooldowns.get(fetchImpl);
+  let reason = 'No valid route';
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let retryAt = Infinity;
+    for (const baseUrl of JUPITER_BASE_URLS) {
+      const resume = hosts.get(baseUrl) || 0;
+      if (Date.now() < resume) {
+        retryAt = Math.min(retryAt, resume);
+        continue;
+      }
+      try {
+        const res = await fetchWithTimeout(fetchImpl, baseUrl + path, options, timeoutMs);
+        if (res.status === 429) {
+          const value = res.headers.get('Retry-After');
+          const ms = /^\d+$/.test(value) ? Number(value) * 1000 : Date.parse(value) - Date.now();
+          const pause = Number.isFinite(ms) && ms > 0 ? ms : 2000;
+          const next = Math.max(hosts.get(baseUrl) || 0, Date.now() + pause);
+          hosts.set(baseUrl, next);
+          retryAt = Math.min(retryAt, next);
+          await res.body?.cancel();
+          continue;
+        }
+        if (!res.ok) {
+          reason = `HTTP ${res.status}`;
+          await res.body?.cancel();
+          continue;
+        }
+        const parsed = parse(await res.json(), baseUrl);
+        if (parsed) return parsed;
+        reason = 'Incomplete or inconsistent route';
+      } catch {
+        reason = 'Service unavailable';
+      }
+    }
+    if (!Number.isFinite(retryAt)) break;
+    const delay = Math.max(0, retryAt - Date.now());
+    if (attempt || delay > 2500) {
+      throw Object.assign(new Error('Jupiter is rate limited.'), { retryAfterSec: Math.max(1, Math.ceil(delay / 1000)) });
+    }
+    if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+  }
+  throw new Error(`Jupiter request failed. ${reason}.`);
+}
+
 async function fetchWithTimeout(fetchImpl, url, options = {}, timeoutMs = 10000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -77,7 +128,14 @@ export async function getJupiterQuote({
   fetchImpl = fetch,
 }) {
   const rawAmount = amountAtomic ?? amount;
-  const atomicStr = String(Math.max(1, Math.round(Number(rawAmount))));
+  const atomicStr = String(rawAmount);
+  if (!['string', 'bigint', 'number'].includes(typeof rawAmount) ||
+      (typeof rawAmount === 'number' && !Number.isSafeInteger(rawAmount)) ||
+      !/^[1-9]\d{0,19}$/.test(atomicStr) || BigInt(atomicStr) > 18446744073709551615n) {
+    throw new Error('Invalid atom count.');
+  }
+  if (!['string', 'number'].includes(typeof slippageBps) || !/^\d+$/.test(String(slippageBps)) ||
+      Number(slippageBps) < 1 || Number(slippageBps) > 10000) throw new Error('Invalid slippage.');
   if (!isValidSolanaBase58(inputMint) || !isValidSolanaBase58(outputMint)) {
     throw new Error('getJupiterQuote requires valid Solana Base58 inputMint and outputMint');
   }
@@ -86,48 +144,23 @@ export async function getJupiterQuote({
     inputMint: inputMint.trim(),
     outputMint: outputMint.trim(),
     amount: atomicStr,
-    slippageBps: String(Math.max(1, Math.round(Number(slippageBps || 100)))),
+    slippageBps: String(Number(slippageBps)),
   });
 
   const headers = buildJupiterHeaders(env, false);
-  const errors = [];
-
-  for (const baseUrl of JUPITER_BASE_URLS) {
-    const url = `${baseUrl}/quote?${params.toString()}`;
-    try {
-      const res = await fetchWithTimeout(fetchImpl, url, { method: 'GET', headers }, 10000);
-      const text = await res.text();
-      if (!res.ok) {
-        errors.push(`${baseUrl} HTTP ${res.status}: ${text.slice(0, 160)}`);
-        continue;
-      }
-      const data = JSON.parse(text);
-      if (!data || !data.outAmount) {
-        errors.push(`${baseUrl}: missing outAmount`);
-        continue;
-      }
-      const routeLabels = extractRouteLabels(data);
-      return {
-        ok: true,
-        quote: data,
-        rawQuote: data,
-        endpoint: `${baseUrl}/quote`,
-        endpointUsed: baseUrl,
-        fetchedAt: new Date().toISOString(),
-        inputMint: data.inputMint,
-        outputMint: data.outputMint,
-        inAmount: data.inAmount,
-        outAmount: data.outAmount,
-        priceImpactPct: Number(data.priceImpactPct || 0),
-        routeLabels,
-        routePlan: data.routePlan || [],
-      };
-    } catch (err) {
-      errors.push(`${baseUrl}: ${err.message}`);
-    }
-  }
-
-  throw new Error(`Jupiter quote failed across endpoints: ${errors.join(' | ')}`);
+  return requestJupiter(fetchImpl, `/quote?${params}`, { method: 'GET', headers }, 10000, (data, baseUrl) => {
+    if (data?.inputMint !== inputMint.trim() || data?.outputMint !== outputMint.trim() ||
+        String(data?.inAmount) !== atomicStr || !/^[1-9]\d{0,19}$/.test(String(data?.outAmount)) ||
+        BigInt(data.outAmount) > 18446744073709551615n || Number(data.slippageBps) !== Number(slippageBps)) return null;
+    const impact = data.priceImpactPct;
+    return {
+      ok: true, quote: data, rawQuote: data, endpoint: `${baseUrl}/quote`, endpointUsed: baseUrl,
+      fetchedAt: new Date().toISOString(), inputMint: data.inputMint, outputMint: data.outputMint,
+      inAmount: data.inAmount, outAmount: data.outAmount,
+      priceImpactPct: impact != null && String(impact).trim() && Number.isFinite(Number(impact)) ? Number(impact) : null,
+      routeLabels: extractRouteLabels(data), routePlan: data.routePlan || [],
+    };
+  });
 }
 
 async function requestJupiterSwapTx({ quoteResponse, userPublicKey, env = {}, fetchImpl = fetch }) {
@@ -140,33 +173,15 @@ async function requestJupiterSwapTx({ quoteResponse, userPublicKey, env = {}, fe
     asLegacyTransaction: false,
   });
 
-  const errors = [];
-  for (const baseUrl of JUPITER_BASE_URLS) {
-    const url = `${baseUrl}/swap`;
-    try {
-      const res = await fetchWithTimeout(fetchImpl, url, { method: 'POST', headers, body }, 12000);
-      const text = await res.text();
-      if (!res.ok) {
-        errors.push(`${baseUrl} HTTP ${res.status}: ${text.slice(0, 160)}`);
-        continue;
-      }
-      const data = JSON.parse(text);
-      if (!data?.swapTransaction) {
-        errors.push(`${baseUrl}: missing swapTransaction`);
-        continue;
-      }
-      return {
-        swapTransaction: data.swapTransaction,
-        lastValidBlockHeight: data.lastValidBlockHeight ?? null,
-        prioritizationFeeLamports: data.prioritizationFeeLamports ?? null,
-        endpointUsed: baseUrl,
-      };
-    } catch (err) {
-      errors.push(`${baseUrl}: ${err.message}`);
-    }
-  }
-
-  throw new Error(`Jupiter swap build failed across endpoints: ${errors.join(' | ')}`);
+  return requestJupiter(fetchImpl, '/swap', { method: 'POST', headers, body }, 12000, (data, baseUrl) => {
+    if (typeof data?.swapTransaction !== 'string' || atob(data.swapTransaction).length < 65) return null;
+    return {
+      swapTransaction: data.swapTransaction,
+      lastValidBlockHeight: data.lastValidBlockHeight ?? null,
+      prioritizationFeeLamports: data.prioritizationFeeLamports ?? null,
+      endpointUsed: baseUrl,
+    };
+  });
 }
 
 async function simulateMainnetTransaction({ swapTransaction, env = {}, fetchImpl = fetch }) {
@@ -226,6 +241,10 @@ async function simulateMainnetTransaction({ swapTransaction, env = {}, fetchImpl
  * Build a live Mainnet Jupiter Swap v1 transaction to BACK a ProofCall prediction
  * and run a live Mainnet simulateTransaction dry-run.
  */
+export function isValidWallet(value) {
+  return isValidSolanaBase58(value) && base58Decode(value).length === 32;
+}
+
 export async function buildAndSimulateBackSwap({
   call,
   amountSol = 0.05,
@@ -244,13 +263,14 @@ export async function buildAndSimulateBackSwap({
     ? CANONICAL_MINTS.USDC
     : call.mint;
 
-  const parsedAmount = Number(amountSol);
-  const clampedSol = Number.isFinite(parsedAmount) && parsedAmount > 0
-    ? Math.min(2.0, Math.max(0.005, parsedAmount))
-    : 0.05;
-  const amountAtomic = Math.max(1_000_000, Math.round(clampedSol * 1e9));
-  const inputAmountSol = Number((amountAtomic / 1e9).toFixed(6));
-
+  const invalid = (field) => Object.assign(new Error(`Invalid ${field}`), { statusCode: 400 });
+  if (!['number', 'string'].includes(typeof amountSol) || !/^\d+(\.\d{1,9})?$/.test(String(amountSol)) ||
+      Number(amountSol) < 0.005 || Number(amountSol) > 2) throw invalid('amountSol (0.005 to 2 SOL)');
+  if (!['number', 'string'].includes(typeof slippageBps) || !/^\d+$/.test(String(slippageBps)) ||
+      Number(slippageBps) < 1 || Number(slippageBps) > 10000) throw invalid('slippageBps');
+  if (userPublicKey !== null && !isValidWallet(userPublicKey)) throw invalid('userPublicKey');
+  const amountAtomic = Math.round(Number(amountSol) * 1e9);
+  const inputAmountSol = amountAtomic / 1e9;
   const outMeta = resolveMintInfo(
     outputMint,
     outputMint === CANONICAL_MINTS.USDC ? 'USDC' : call.symbol,
@@ -276,7 +296,7 @@ export async function buildAndSimulateBackSwap({
   // refresh quote once with wider slippage; only fall back to secondary demo wallet on balance error.
   const attempts = [
     { wallet: primaryWallet, isDemo: isDemoWallet, retrySlippage: slippageBps, refreshQuote: false },
-    { wallet: primaryWallet, isDemo: isDemoWallet, retrySlippage: Math.max(250, slippageBps), refreshQuote: true },
+    { wallet: primaryWallet, isDemo: isDemoWallet, retrySlippage: isDemoWallet ? Math.max(250, slippageBps) : slippageBps, refreshQuote: true },
   ];
   if (isDemoWallet) {
     attempts.push({
@@ -298,7 +318,7 @@ export async function buildAndSimulateBackSwap({
     // Only use fallback demo wallet if primary wallet looks unfunded/missing
     if (idx === 2) {
       const errText = JSON.stringify(simResult?.err || '').toLowerCase();
-      const looksUnfunded = errText.includes('accountnotfound') || errText.includes('insufficient');
+      const looksUnfunded = errText.includes('accountnotfound') || errText.includes('insufficient') || simResult?.err?.InstructionError?.[1]?.Custom === 6024;
       if (!looksUnfunded) break;
     }
 

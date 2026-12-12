@@ -1,6 +1,6 @@
 /**
  * ProofCall Frontend Controller — Kalshi × Linear 5-Second Arena
- * Pure vanilla ES Module (0 dependencies, ₩0 cost).
+ * Pure vanilla ES Module (0 dependencies, KRW 0 cost).
  */
 
 import {
@@ -54,6 +54,9 @@ const state = {
     url: 'https://www.coingecko.com/en/api',
   },
   selectedCallId: null,
+  loadMessage: '',
+  verifySeq: 0,
+  selectionSeq: 0,
   focusedAgentId: null,
   historyTab: 'active',
   drawerOpen: false,
@@ -261,7 +264,7 @@ function formatCountdown(call) {
   const diffMs = new Date(call.expiresAt).getTime() - Date.now();
   if (!Number.isFinite(diffMs)) return { label: 'Expires / Maturity', text: 'Active', tone: '' };
   if (diffMs <= 0) {
-    return { label: 'Expires / Maturity', text: 'Due for Next Cron Grade', tone: 'val-amber' };
+    return { label: 'Expires / Maturity', text: 'Awaiting minute close', tone: 'val-amber' };
   }
   const totalSec = Math.floor(diffMs / 1000);
   const h = Math.floor(totalSec / 3600);
@@ -291,7 +294,7 @@ function getCallThesis(call) {
 
 function getCallProofInfo(call) {
   const proof = call?.commitProof || call?.onchain || {};
-  const onchainStatus = proof.onchainStatus || proof.status || call?.onchainStatus || 'SIGNED_AWAITING_DEVNET_FAUCET';
+  const onchainStatus = proof.onchainStatus || proof.status || call?.onchainStatus || 'UNKNOWN';
   const signature = proof.signature || proof.txSignature || proof.ed25519Signature || '';
   const slot = proof.slot ?? call?.slot ?? null;
   const shortSig = signature ? `${signature.slice(0, 6)}…${signature.slice(-4)}` : '';
@@ -304,11 +307,11 @@ function getCallProofInfo(call) {
       ? proof.solscanUrl || proof.explorerUrl || (signature ? `https://solscan.io/tx/${encodeURIComponent(signature)}?cluster=devnet` : null)
       : null;
 
-  let badgeText = 'Ed25519 Signed · SHA-256 Verified';
-  if (isConfirmed) {
-    badgeText = `Pre-Move Tx ${shortSig || 'Devnet'}${slot ? ` · Slot ${formatInt(slot)}` : ''} ✓`;
-  }
-
+  const check = state.verifyCache.get(call?.id);
+  const badgeText = check?.verified
+    ? (isConfirmed ? 'Proof verified · Devnet' : 'Proof verified · off-chain')
+    : check ? (signature || !check.sha256Match ? 'Proof mismatch' : 'No signature')
+    : formatProofStatusLabel(onchainStatus, isConfirmed);
   return {
     onchainStatus,
     isConfirmed,
@@ -383,11 +386,12 @@ function formatHistoryExcerpt(call) {
 }
 
 function formatProofStatusLabel(rawStatus, isConfirmed) {
-  if (isConfirmed) return 'Confirmed on Solana Devnet';
+  if (isConfirmed) return 'Devnet memo · Check proof';
   if (rawStatus === 'SIGNED_AWAITING_DEVNET_FAUCET' || rawStatus === 'SIGNED_OFFCHAIN') {
-    return 'Ed25519 Signed · SHA-256 Verified';
+    return 'Signed off-chain · Check proof';
   }
-  return String(rawStatus || 'Pending');
+  if (rawStatus === 'STAMP_ERROR') return 'Stamp unavailable';
+  return 'Hash only · Check evidence';
 }
 
 function formatRealizedMovePct(call) {
@@ -486,14 +490,35 @@ function stopStepLighting() {
 
 /* ---------- State Normalization ---------- */
 
+function isActive(call) {
+  return Boolean(call && !call.resolution && call.status === 'OPEN' && Date.parse(call.expiresAt) > Date.now());
+}
+
+function canSign(call, d, mode) {
+  const account = getConnectedPubkey();
+  if (!account || !d || d._account !== account || !isActive(call) || d.callId !== call.id ||
+      Date.now() < d._ts || Date.now() - d._ts >= 30000) return false;
+  if (mode === 'fade') return d.isDemoWallet === false && Boolean(d.transaction || d.unsignedTransaction);
+  const sim = d.simulation;
+  return Boolean(d.swapTransaction && sim?.ok && sim.err === null && sim.isDemoWallet === false &&
+    sim.walletUsed === account && d.inputAmountLamports === 50000000);
+}
+
+function selectCall(id) {
+  state.selectionSeq++;
+  state.selectedCallId = id || null;
+  state.loadMessage = '';
+  history.replaceState(null, '', id ? '/call/' + encodeURIComponent(id) : '/');
+}
+
 function getSelectedCall() {
   if (state.selectedCallId) {
     const found = state.calls.find((c) => c.id === state.selectedCallId);
-    if (found) return found;
+    return found || null;
   }
   if (state.focusedAgentId) {
     const agentCall = state.calls.find((c) => c.agentId === state.focusedAgentId);
-    if (agentCall) return agentCall;
+    return agentCall || null;
   }
   return state.openCalls[0] || state.calls[0] || null;
 }
@@ -530,7 +555,7 @@ function ingestArenaPayload(data, preferCall = null) {
 
   // Merge calls cleanly preserving newest-first ordering and NEVER wiping historical resolved calls
   const callMap = new Map();
-  const hasFullSnapshot = Array.isArray(data.calls) && data.calls.length > 0;
+  const hasFullSnapshot = Array.isArray(data.calls);
   const sources = [
     ...(preferCall ? [preferCall] : []),
     ...(data.newCall ? [data.newCall] : []),
@@ -552,6 +577,16 @@ function ingestArenaPayload(data, preferCall = null) {
     return tb - ta;
   });
 
+  for (const old of state.calls) {
+    const next = callMap.get(old.id);
+    if (!next || next.evidenceHash !== old.evidenceHash || next.status !== old.status ||
+        next.commitProof?.signature !== old.commitProof?.signature ||
+        next.commitProof?.onchainStatus !== old.commitProof?.onchainStatus) {
+      state.verifyCache.delete(old.id);
+      state.backCache.delete(old.id);
+      state.fadeCache.delete(old.id);
+    }
+  }
   state.calls = allCalls;
   state.openCalls = dedupeOpenCalls(
     allCalls.filter((c) => c.status !== 'RESOLVED' && !c.resolution)
@@ -572,14 +607,15 @@ function ingestArenaPayload(data, preferCall = null) {
 /* ---------- Rendering ---------- */
 
 function renderHeaderAndFooter() {
-  const totalStamped =
-    state.arena?.totalCalls ??
-    ((state.arena?.onchainConfirmedCount || 0) + (state.arena?.signedPendingCount || 0) || state.calls.length);
-  dom.liveStatusText.textContent = `24/7 Cron Active · ${formatInt(totalStamped)} Stamped Call${totalStamped === 1 ? '' : 's'}`;
+  const count = state.arena?.totalCalls ?? state.calls.length;
+  const last = Date.parse(state.arena?.lastTickAt);
+  const time = Number.isFinite(last) ? new Date(last).toISOString().slice(5, 16).replace('T', ' ') + ' UTC' : 'No cycle recorded';
+  dom.liveStatusText.textContent = `${formatInt(count)} call${count === 1 ? '' : 's'} · ${time}`;
 
   if (dom.cgAttribution) {
     dom.cgAttribution.textContent = state.attribution?.text || 'Data powered by CoinGecko';
-    dom.cgAttribution.href = state.attribution?.url || 'https://www.coingecko.com/en/api';
+    dom.cgAttribution.href = /^https:\/\/(?:www\.)?coingecko\.com\//i.test(state.attribution?.url)
+      ? state.attribution.url : 'https://www.coingecko.com/en/api';
   }
 
   const tierRaw = String(state.arena?.dataTier || 'PUBLIC_FALLBACK');
@@ -598,15 +634,15 @@ function renderWalletUI() {
     dom.walletBtnLabel.textContent = `${ws.providerName || 'Wallet'} · ${ws.shortKey}`;
     dom.walletModeTag.textContent = 'Connected';
     dom.btnBackLabel.textContent = isShort
-      ? 'BACK SHORT: 0.05 SOL USDC Hedge'
-      : 'BACK 0.05 SOL (Jupiter Swap)';
+      ? 'Preview SOL to USDC'
+      : 'Preview 0.05 SOL';
   } else {
     dom.btnWallet.classList.remove('is-connected');
     dom.walletBtnLabel.textContent = 'Connect Wallet';
     dom.walletModeTag.textContent = 'Demo Sim Mode';
     dom.btnBackLabel.textContent = isShort
-      ? 'BACK SHORT: Simulate USDC Hedge (Free)'
-      : 'BACK LONG: Simulate on Mainnet (Free)';
+      ? 'Simulate USDC hedge'
+      : 'Simulate swap';
   }
 }
 
@@ -641,26 +677,27 @@ function renderAgentStrip() {
 function renderHeroCard() {
   const call = getSelectedCall();
   if (!call) {
-    dom.heroDirectionBadge.textContent = 'READY';
-    dom.heroDirectionBadge.className = 'dir-badge dir-long';
-    dom.heroHorizonPill.textContent = '24/7 Cron';
-    dom.heroConfidencePill.textContent = '0 Stamped';
-    dom.heroAgentLabel.textContent = 'ProofCall Arena';
-    dom.heroProofText.textContent = 'Click Run Live Cycle to Stamp';
+    dom.heroDirectionBadge.textContent = 'No call';
+    dom.heroDirectionBadge.className = 'dir-badge';
+    dom.heroHorizonPill.textContent = 'Horizon pending';
+    dom.heroConfidencePill.textContent = 'Confidence pending';
+    dom.heroAgentLabel.textContent = state.focusedAgentId ? AGENT_NAME_BY_ID[state.focusedAgentId] : 'ProofCall';
+    dom.heroProofText.textContent = 'Waiting for evidence';
     dom.heroSolscanLink.hidden = true;
-    dom.heroThesis.textContent = 'Arena initialized. Click "Run Live Cycle" to execute the 5-step tool chain and stamp a cryptographic pre-move call.';
+    dom.heroThesis.textContent = state.loadMessage || 'Run a cycle to see the first prediction for this agent.';
+    dom.heroProofBadge.disabled = true;
+    renderCrowdConsensus(null);
+    renderChainRail(null);
     dom.statEntryPrice.textContent = '—';
     dom.statSignalGap.textContent = '—';
     dom.statSignalGap.className = 'stat-value mono';
     dom.statMaturity.textContent = '—';
-    dom.btnBack.disabled = true;
-    dom.btnFade.disabled = true;
+    dom.btnDrawerSim.disabled = dom.btnBack.disabled = dom.btnFade.disabled = true;
     dom.actionRibbon.hidden = true;
     return;
   }
 
-  dom.btnBack.disabled = state.busy.back;
-  dom.btnFade.disabled = state.busy.fade;
+  dom.heroProofBadge.disabled = false;
 
   const isShort = call.direction === 'SHORT';
   dom.heroDirectionBadge.textContent = `${call.direction} ${call.symbol}`;
@@ -696,6 +733,17 @@ function renderHeroCard() {
 function updateHeroCountdownOnly() {
   const call = getSelectedCall();
   if (!call) return;
+  dom.btnBack.disabled = state.busy.back || !isActive(call);
+  dom.btnFade.disabled = state.busy.fade || !isActive(call);
+  dom.btnDrawerSim.disabled = dom.btnBack.disabled;
+  for (const btn of dom.actionRibbon.querySelectorAll('[data-action^="sign-"]')) {
+    const mode = btn.dataset.action === 'sign-back' ? 'back' : 'fade';
+    const data = (mode === 'back' ? state.backCache : state.fadeCache).get(call.id);
+    if (!canSign(call, data, mode)) {
+      btn.disabled = true;
+      btn.textContent = 'Preview expired';
+    }
+  }
   const cd = formatCountdown(call);
   dom.statMaturityLabel.textContent = cd.label;
   dom.statMaturity.textContent = cd.text;
@@ -706,8 +754,8 @@ function renderCrowdConsensus(call) {
   const { back, fade, backPct, fadePct } = getCrowdCounts(call);
   dom.crowdBackCount.textContent = formatInt(back);
   dom.crowdFadeCount.textContent = formatInt(fade);
-  dom.crowdBackPct.textContent = `${backPct}%`;
-  dom.crowdFadePct.textContent = `${fadePct}%`;
+  dom.crowdBackPct.textContent = back + fade ? `${backPct}%` : '';
+  dom.crowdFadePct.textContent = back + fade ? `${fadePct}%` : '';
   dom.consensusFill.style.transform = `scaleX(${(backPct / 100).toFixed(4)})`;
   dom.consensusProgressbar.setAttribute('aria-valuenow', String(backPct));
 }
@@ -758,7 +806,7 @@ function renderActionRibbonForCall(call) {
         <span>${swapLeg} · ${cuText}${route ? ` · ${route}` : ''}</span>
       </div>
       <div class="ribbon-actions">
-        ${connected && d.swapTransaction ? '<button type="button" class="btn-ribbon btn-ribbon-emerald" data-action="sign-back">Sign &amp; Send Swap</button>' : ''}
+        ${connected && canSign(call, d, 'back') ? '<button type="button" class="btn-ribbon btn-ribbon-emerald" data-action="sign-back">Sign &amp; send on Mainnet</button>' : ''}
         <button type="button" class="btn-ribbon" data-action="inspect-solana">Inspect Logs</button>
       </div>
     `;
@@ -774,10 +822,9 @@ function renderActionRibbonForCall(call) {
     ? f.blinkApiUrl
     : '';
   const rawDialUrl = f.dialToUrl || (blinkUrl ? `https://dial.to/?action=solana-action:${encodeURIComponent(blinkUrl)}` : '#');
-  const dialUrl = typeof rawDialUrl === 'string' && /^https:\/\//i.test(rawDialUrl) ? rawDialUrl : '#';
+  const dialUrl = typeof rawDialUrl === 'string' && /^https:\/\/dial\.to\//i.test(rawDialUrl) ? rawDialUrl : '#';
   const slotInfo = f.slot ? `Slot ${formatInt(f.slot)}` : 'Devnet Memo';
   const connected = Boolean(getConnectedPubkey());
-  const hasUnsignedTx = Boolean(f.transaction || f.unsignedTransaction);
 
   dom.actionRibbon.innerHTML = `
     <div class="ribbon-text mono">
@@ -787,22 +834,26 @@ function renderActionRibbonForCall(call) {
     <div class="ribbon-actions">
       <a class="btn-ribbon btn-ribbon-crimson" href="${escapeHtml(dialUrl)}" target="_blank" rel="noopener noreferrer">Open on dial.to ↗</a>
       <button type="button" class="btn-ribbon" data-action="copy-blink" data-url="${escapeHtml(blinkUrl || dialUrl)}">Copy Blink URL</button>
-      ${connected && hasUnsignedTx ? '<button type="button" class="btn-ribbon" data-action="sign-fade">Sign Challenge</button>' : ''}
+      ${connected && canSign(call, f, 'fade') ? '<button type="button" class="btn-ribbon" data-action="sign-fade">Sign Challenge</button>' : ''}
     </div>
   `;
 }
 
 function renderChainRail(call) {
-  const steps = Array.isArray(call?.steps) && call.steps.length === 5
+  const steps = Array.isArray(call?.steps) && call.steps.length > 0
     ? call.steps
-    : [1, 2, 3, 4, 5].map((n) => ({ step: n, endpoint: `step-${n}`, status: 'OK' }));
+    : [];
+  if (!steps.length) {
+    dom.chainPills.textContent = 'No evidence steps recorded.';
+    return;
+  }
 
   const html = steps
     .map((s, idx) => {
-      const num = s.step || idx + 1;
+      const num = idx + 1;
       const slug = formatStepSlug(s, num);
       const isFallback = String(s.status || '').toUpperCase() === 'FALLBACK';
-      const icon = isFallback ? '~' : '✓';
+      const icon = isFallback ? '~' : s.status === 'OK' ? '✓' : '…';
       const baseTitle = s.title || s.endpoint || slug;
       const pillTitle = isFallback ? `${baseTitle} (Public-tier fallback)` : baseTitle;
       const pill = `<button class="step-pill ${isFallback ? 'is-fallback' : ''}" type="button" data-step="${num}" title="${escapeHtml(pillTitle)}"><span class="step-slug">${num}. ${escapeHtml(slug)}</span><span class="step-check">${icon}</span></button>`;
@@ -851,7 +902,7 @@ function renderHistoryPanel() {
   if (rows.length === 0) {
     dom.historyList.innerHTML = `<div class="history-empty">${
       state.historyTab === 'resolved'
-        ? 'No resolved calls graded yet — CoinGecko OHLCV auto-grader settles calls automatically at maturity.'
+        ? 'No scores yet. Grading waits for the close of the expiry minute.'
         : 'No active calls for this filter.'
     }</div>`;
     return;
@@ -864,7 +915,8 @@ function renderHistoryPanel() {
       const proof = getCallProofInfo(call);
       const isSelected = call.id === selectedId;
       const agentName = call.agentName || AGENT_NAME_BY_ID[call.agentId] || call.agentId;
-      const proofLabel = proof.isConfirmed ? 'On-Chain ✓' : 'Ed25519 ✓';
+      const proofLabel = state.verifyCache.get(call.id)?.verified ? 'Verified ✓'
+      : proof.isConfirmed ? 'Devnet' : proof.signature ? 'Signed' : 'Hash only';
 
       let metricHtml = `<span class="row-metric mono">${escapeHtml(formatUsd(call.entryPriceUsd))}</span>`;
       if (isResolvedTab && call.resolution) {
@@ -934,9 +986,11 @@ function renderDrawerProtocols(call) {
   ].join('\n');
 
   if (dom.btnCopyProtoBlink) {
+    dom.btnCopyProtoBlink.disabled = !call;
     dom.btnCopyProtoBlink.dataset.url = dialUrl;
   }
   if (dom.linkOpenProtoBlink) {
+    dom.linkOpenProtoBlink.hidden = !call;
     dom.linkOpenProtoBlink.href = dialUrl;
   }
 }
@@ -951,11 +1005,13 @@ function renderDrawerContent() {
 
 function renderDrawerProof(call) {
   if (!call) {
-    dom.drawerStepsList.innerHTML = '<div class="history-empty">Select a call to inspect its 5-step evidence trail.</div>';
+    dom.verifyCard.hidden = true;
+    dom.drawerStepsList.innerHTML = '<div class="history-empty">Select a call to see its evidence.</div>';
     return;
   }
 
   const proof = getCallProofInfo(call);
+  dom.verifyCard.hidden = false;
   const verified = state.verifyCache.get(call.id);
 
   const statusText = verified?.onchainStatus || proof.onchainStatus;
@@ -973,11 +1029,11 @@ function renderDrawerProof(call) {
   if (dom.vSlotLabel) {
     dom.vSlotLabel.textContent = isConfirmedStatus ? 'Devnet Slot' : 'Ref Devnet Slot';
   }
-  dom.vSlot.textContent = slotVal ? formatInt(slotVal) : 'Ready';
+  dom.vSlot.textContent = slotVal ? formatInt(slotVal) : 'Unavailable';
   if (dom.vBroadcast) {
     dom.vBroadcast.textContent = isConfirmedStatus
       ? 'Broadcast confirmed on Solana Devnet'
-      : 'Optional on-chain memo ready (Ed25519 signed)';
+      : 'No confirmed broadcast';
   }
   dom.vSigner.textContent = signerVal;
   dom.vSigner.title = signerVal;
@@ -997,13 +1053,19 @@ function renderDrawerProof(call) {
     const shaBadge = verified.sha256Match
       ? '<span class="v-badge v-pass">SHA-256 Match ✓</span>'
       : '<span class="v-badge v-fail">SHA-256 Mismatch ✕</span>';
-    const edBadge = verified.ed25519Verified
-      ? '<span class="v-badge v-pass">Ed25519 Verified ✓</span>'
-      : '<span class="v-badge v-fail">Ed25519 Invalid ✕</span>';
-    const chainBadge = isConfirmedStatus
-      ? '<span class="v-badge v-pass">Confirmed on Devnet ✓</span>'
-      : '<span class="v-badge v-pass">Ed25519 Signed · SHA-256 Verified</span>';
-    dom.verifyBadges.innerHTML = `${shaBadge}${edBadge}${chainBadge}`;
+    const edBadge = verified.ed25519Verified && verified.signerMatch
+      ? '<span class="v-badge v-pass">Ed25519 signer matched ✓</span>'
+      : proof.signature ? '<span class="v-badge v-fail">Signature or signer mismatch</span>'
+      : '<span class="v-badge v-neutral">No signed memo</span>';
+    const chainBadge = verified.verified && verified.memoMatch && verified.signerMatch
+      ? '<span class="v-badge v-pass">Memo matched ✓</span>'
+      : '<span class="v-badge v-neutral">Memo unverified</span>';
+    const r = verified.resolveVerification;
+    const candle = r?.source === 'OHLCV' || r?.candleTimestampSec
+      ? Number(r.candleTimestampSec) * 1000 : NaN;
+    const grade = r && Number.isFinite(new Date(candle).getTime()) && candle > 0
+      ? `<span class="v-badge ${r.resolveHashMatch ? 'v-neutral' : 'v-fail'}">Grade hash ${r.resolveHashMatch ? 'matched' : 'mismatch'} · candle ${new Date(candle).toISOString().slice(0, 16).replace('T', ' ')} UTC</span>` : '';
+    dom.verifyBadges.innerHTML = shaBadge + edBadge + chainBadge + grade;
   } else if (state.busy.verify) {
     dom.verifyCard.dataset.verifyState = 'loading';
     dom.verifyBadges.innerHTML = '<span class="v-badge v-neutral">Verifying SHA-256 &amp; Ed25519 signature live…</span>';
@@ -1016,13 +1078,13 @@ function renderDrawerProof(call) {
   const steps = Array.isArray(call.steps) ? call.steps : [];
   dom.drawerStepsList.innerHTML = steps
     .map((s, idx) => {
-      const stepNum = s.step || idx + 1;
+      const stepNum = idx + 1;
       const expanded = state.expandedStep === stepNum;
       const slug = formatStepSlug(s, stepNum);
       const evidenceObj = s.evidence ?? s.data ?? s.metrics ?? null;
       const evidenceStr = evidenceObj ? JSON.stringify(evidenceObj, null, 2) : '';
       const isFallback = String(s.status || '').toUpperCase() === 'FALLBACK';
-      const statusBadge = isFallback ? 'Fallback ~' : `${escapeHtml(String(s.status || 'OK'))} ✓`;
+      const statusBadge = isFallback ? 'Fallback ~' : `${escapeHtml(String(s.status || 'Pending'))}${s.status === 'OK' ? ' ✓' : ''}`;
       const heading = s.title || s.label || s.name || slug;
       return `
         <div class="step-card ${expanded ? 'is-expanded' : ''}" data-step-card="${stepNum}">
@@ -1069,13 +1131,12 @@ function renderDrawerSolana(call) {
       ${logsPreview}
     `;
   } else {
-    dom.solanaSimBody.textContent =
-      'Click "BACK — Simulate on Mainnet" or "Run Mainnet Sim" to execute a live Jupiter v1 quote + Solana Mainnet simulateTransaction dry-run for this call.';
+    dom.solanaSimBody.textContent = 'Preview a Jupiter swap on Mainnet. No funds move during simulation.';
   }
 
   const fadeRes = state.fadeCache.get(call.id);
   if (fadeRes) {
-    const dialUrl = fadeRes.dialToUrl || '#';
+    const dialUrl = /^https:\/\/dial\.to\//i.test(fadeRes.dialToUrl) ? fadeRes.dialToUrl : '#';
     const blinkEp = fadeRes.blinkActionUrl || fadeRes.blinkApiUrl || '—';
     dom.solanaBlinkBody.innerHTML = `
       <div><strong>Memo:</strong> ${escapeHtml(fadeRes.memo || '—')}</div>
@@ -1084,8 +1145,7 @@ function renderDrawerSolana(call) {
       <div style="margin-top:6px"><a class="inline-ext" href="${escapeHtml(dialUrl)}" target="_blank" rel="noopener noreferrer">Open Counter-Vow on dial.to ↗</a></div>
     `;
   } else {
-    dom.solanaBlinkBody.textContent =
-      'Click "FADE — Challenge via Solana Blink" or "Fetch Action Metadata" to inspect Solana Actions v2.1.3 payloads and dial.to link for this call.';
+    dom.solanaBlinkBody.textContent = 'Build a challenge or fetch the action details for this call.';
   }
 }
 
@@ -1102,13 +1162,17 @@ function renderAll() {
 
 /* ---------- Drawer Controls ---------- */
 
+let returnFocus;
 function openDrawer(tab = 'proof', stepNum = null) {
+  if (!state.drawerOpen) returnFocus = document.activeElement;
   state.drawerOpen = true;
+  $('top').inert = true;
   if (stepNum) state.expandedStep = Number(stepNum);
   switchDrawerTab(tab);
   dom.drawerBackdrop.hidden = false;
   dom.drawer.classList.add('open');
   dom.drawer.setAttribute('aria-hidden', 'false');
+  dom.btnCloseDrawer.focus();
   renderDrawerContent();
 
   const call = getSelectedCall();
@@ -1119,6 +1183,8 @@ function openDrawer(tab = 'proof', stepNum = null) {
 
 function closeDrawer() {
   state.drawerOpen = false;
+  $('top').inert = false;
+  (returnFocus?.isConnected ? returnFocus : dom.heroProofBadge).focus();
   dom.drawer.classList.remove('open');
   dom.drawer.setAttribute('aria-hidden', 'true');
   dom.drawerBackdrop.hidden = true;
@@ -1151,8 +1217,9 @@ function switchDrawerTab(tab) {
 
 async function fetchJson(url, options = {}) {
   const res = await fetch(url, {
-    headers: { Accept: 'application/json', ...(options.headers || {}) },
     ...options,
+    signal: options.signal || AbortSignal.timeout(22000),
+    headers: { Accept: 'application/json', ...(options.headers || {}) },
   });
   const text = await res.text();
   let json = null;
@@ -1165,24 +1232,39 @@ async function fetchJson(url, options = {}) {
 }
 
 async function loadArena() {
+  dom.btnRunCycle.disabled = true;
+  dom.btnRunCycleLabel.textContent = 'Loading calls…';
+  state.loadMessage = '';
   try {
     const { ok, data } = await fetchJson('/api/arena');
-    if (ok && data?.ok) {
-      ingestArenaPayload(data);
-      renderAll();
-      triggerStampAnimation();
-    } else {
-      dom.heroThesis.textContent = data?.error?.message || 'Unable to load arena state. Try clicking Run Live Cycle.';
+    if (!ok || !data?.ok) throw Error('Calls unavailable');
+    ingestArenaPayload(data);
+    if (location.pathname.startsWith('/call/')) {
+      let wanted = '';
+      try { wanted = decodeURIComponent(location.pathname.slice(6)); } catch { /* malformed link */ }
+      const found = state.calls.find(c => c.id === wanted);
+      state.selectedCallId = found?.id || '__missing__';
+      if (!found) state.loadMessage = 'This call is unavailable. Choose a call below or run a new cycle.';
+      if (found?.resolution) document.querySelector('[data-history-tab="resolved"]')?.click();
     }
-  } catch (err) {
-    dom.heroThesis.textContent = `Network error loading arena: ${err?.message || 'offline'}`;
+    renderAll();
+    if (getSelectedCall()) triggerStampAnimation();
+  } catch {
+    state.loadMessage = 'Could not load the arena. Check your connection and retry.';
+    renderAll();
+    dom.liveStatusText.textContent = 'Arena unavailable';
+    dom.historyList.textContent = 'Retry to load call history.';
   } finally {
+    dom.btnRunCycleLabel.textContent = state.arena ? 'Run Live Cycle' : 'Retry loading';
+    dom.btnRunCycle.disabled = false;
     document.body.dataset.hydrated = 'true';
   }
 }
 
 async function runLiveCycle() {
-  if (state.busy.tick) return;
+  if (state.busy.tick || dom.btnRunCycle.disabled) return;
+  if (!state.arena) return loadArena();
+  const generation = state.selectionSeq;
   state.busy.tick = true;
   dom.btnRunCycle.disabled = true;
   dom.btnRunCycleLabel.textContent = 'Running 5-Step Chain…';
@@ -1200,11 +1282,13 @@ async function runLiveCycle() {
     });
 
     if (ok && data?.ok) {
+      const prevId = state.selectedCallId;
       ingestArenaPayload(data, data.newCall || data.heroCall || null);
+      if (generation === state.selectionSeq) selectCall(state.selectedCallId);
+      else state.selectedCallId = prevId;
       renderAll();
-      triggerStampAnimation();
-      const sym = data.newCall?.symbol || data.heroCall?.symbol || 'call';
-      showToast(`Stamped new pre-move call on ${sym}`);
+      if (data.newCall && generation === state.selectionSeq) triggerStampAnimation();
+      showToast(data.newCall ? `${data.newCall.symbol} · ${getCallProofInfo(data.newCall).badgeText}` : 'Cycle complete. No new call.');
     } else {
       showToast(data?.error?.message || 'Tick returned an error');
     }
@@ -1220,32 +1304,38 @@ async function runLiveCycle() {
 
 async function runLiveVerify(callId) {
   if (!callId) return;
+  const seq = ++state.verifySeq;
+  const stillSelected = () => state.verifySeq === seq && getSelectedCall()?.id === callId;
   state.busy.verify = true;
+  state.verifyCache.delete(callId);
   dom.btnVerifyNow.disabled = true;
   dom.verifyCard.dataset.verifyState = 'loading';
-  dom.verifyBadges.innerHTML = '<span class="v-badge v-neutral">Verifying SHA-256 &amp; Ed25519 signature live…</span>';
-
+  dom.verifyBadges.innerHTML = '<span class="v-badge v-neutral">Checking the evidence hash, signer and memo…</span>';
   try {
     const { ok, data } = await fetchJson(`/api/calls/${encodeURIComponent(callId)}/verify`);
-    if (ok && data && typeof data.sha256Match === 'boolean') {
-      state.verifyCache.set(callId, data);
-      renderDrawerProof(getSelectedCall());
-    } else {
-      dom.verifyCard.dataset.verifyState = 'error';
-      dom.verifyBadges.innerHTML = `<span class="v-badge v-fail">${escapeHtml(data?.error?.message || 'Verification failed')}</span>`;
-    }
-  } catch (err) {
+    if (!stillSelected()) return;
+    if (!ok || data?.callId !== callId || typeof data.sha256Match !== 'boolean' ||
+        data.storedEvidenceHash !== getSelectedCall().evidenceHash) throw Error('Proof unavailable');
+    state.verifyCache.set(callId, data);
+    renderDrawerProof(getSelectedCall());
+  } catch {
+    if (!stillSelected()) return;
     dom.verifyCard.dataset.verifyState = 'error';
-    dom.verifyBadges.innerHTML = `<span class="v-badge v-fail">Network error: ${escapeHtml(err?.message || 'failed')}</span>`;
+    dom.verifyBadges.innerHTML = '<span class="v-badge v-fail">Could not check this version. Retry or reload the call.</span>';
   } finally {
-    state.busy.verify = false;
-    dom.btnVerifyNow.disabled = false;
+    if (state.verifySeq === seq) {
+      state.busy.verify = false;
+      dom.btnVerifyNow.disabled = false;
+      renderHeroCard();
+      renderHistoryPanel();
+      if (!stillSelected() && state.drawerOpen) renderDrawerProof(getSelectedCall());
+    }
   }
 }
 
 async function runBackAction() {
   const call = getSelectedCall();
-  if (!call || state.busy.back) return;
+  if (!isActive(call) || state.busy.back) return;
   state.busy.back = true;
   dom.btnBack.disabled = true;
   const origLabel = dom.btnBackLabel.textContent;
@@ -1253,6 +1343,8 @@ async function runBackAction() {
 
   try {
     const pubkey = getConnectedPubkey();
+    const generation = state.selectionSeq;
+    const started = Date.now();
     const { ok, data } = await fetchJson(`/api/calls/${encodeURIComponent(call.id)}/back`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1262,13 +1354,14 @@ async function runBackAction() {
       }),
     });
 
-    if (ok && data?.ok) {
+    if (generation !== state.selectionSeq || getSelectedCall()?.id !== call.id || pubkey !== getConnectedPubkey()) return;
+    if (ok && data?.ok && data.callId === call.id) {
       const nextCrowd = data.crowd || data.call?.crowd;
       if (nextCrowd) {
         call.crowd = nextCrowd;
         renderCrowdConsensus(call);
       }
-      state.backCache.set(call.id, { ...data, _ts: Date.now() });
+      state.backCache.set(call.id, { ...data, _account: pubkey, _ts: started });
       renderActionRibbonForCall(call);
       renderDrawerSolana(call);
       showToast(
@@ -1283,7 +1376,7 @@ async function runBackAction() {
     showToast(`Back request failed: ${err?.message || 'network error'}`);
   } finally {
     state.busy.back = false;
-    dom.btnBack.disabled = false;
+    updateHeroCountdownOnly();
     dom.btnBackLabel.textContent = origLabel;
     renderWalletUI();
   }
@@ -1291,26 +1384,29 @@ async function runBackAction() {
 
 async function runFadeAction() {
   const call = getSelectedCall();
-  if (!call || state.busy.fade) return;
+  if (!isActive(call) || state.busy.fade) return;
   state.busy.fade = true;
   dom.btnFade.disabled = true;
   dom.btnFadeLabel.textContent = 'Building Blink Counter-Vow…';
 
   try {
     const pubkey = getConnectedPubkey();
+    const generation = state.selectionSeq;
+    const started = Date.now();
     const { ok, data } = await fetchJson(`/api/calls/${encodeURIComponent(call.id)}/fade`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(pubkey ? { userPublicKey: pubkey } : {}),
     });
 
-    if (ok && data?.ok) {
+    if (generation !== state.selectionSeq || getSelectedCall()?.id !== call.id || pubkey !== getConnectedPubkey()) return;
+    if (ok && data?.ok && data.callId === call.id) {
       const nextCrowd = data.crowd || data.call?.crowd;
       if (nextCrowd) {
         call.crowd = nextCrowd;
         renderCrowdConsensus(call);
       }
-      state.fadeCache.set(call.id, { ...data, _ts: Date.now() });
+      state.fadeCache.set(call.id, { ...data, _account: pubkey, _ts: started });
       renderActionRibbonForCall(call);
       renderDrawerSolana(call);
       showToast('Solana Blink challenge ready');
@@ -1321,8 +1417,8 @@ async function runFadeAction() {
     showToast(`Fade request failed: ${err?.message || 'network error'}`);
   } finally {
     state.busy.fade = false;
-    dom.btnFade.disabled = false;
-    dom.btnFadeLabel.textContent = 'FADE: Challenge via Solana Blink';
+    updateHeroCountdownOnly();
+    dom.btnFadeLabel.textContent = 'Build challenge';
   }
 }
 
@@ -1333,8 +1429,10 @@ async function fetchActionMetadata() {
   dom.solanaBlinkBody.textContent = 'Fetching GET /api/actions/call/:id…';
   try {
     const { status, data } = await fetchJson(`/api/actions/call/${encodeURIComponent(call.id)}`);
+    if (getSelectedCall()?.id !== call.id) return;
     dom.solanaBlinkBody.innerHTML = `<pre class="proto-pre mono" style="border:none;padding:0;background:transparent">HTTP ${status}\n${escapeHtml(JSON.stringify(data, null, 2))}</pre>`;
   } catch (err) {
+    if (getSelectedCall()?.id !== call.id) return;
     dom.solanaBlinkBody.textContent = `Error fetching Blink metadata: ${err?.message || 'failed'}`;
   } finally {
     dom.btnDrawerBlinkMeta.disabled = false;
@@ -1364,7 +1462,11 @@ async function testX402(sandbox = false) {
       }
     }
 
-    dom.x402StatusLine.textContent = `HTTP ${status} · ${sandbox ? 'Sandbox Conviction Feed Delivered' : 'x402 v2 PAYMENT-REQUIRED Challenge Verified'}`;
+    const valid = sandbox
+      ? status === 200 && data?.mode === 'sandbox' && data?.settlement?.amount === '0' && data?.ok
+      : status === 402 && decodedHeader?.x402Version === 2 && decodedHeader?.accepts?.length > 0;
+    if (!valid) throw Error(`Unexpected protocol response (HTTP ${status})`);
+    dom.x402StatusLine.textContent = `HTTP ${status} · ${sandbox ? 'Sandbox feed received' : 'x402 v2 challenge received'}`;
     if (sandbox) dom.x402StatusLine.dataset.x402Sandbox = 'done';
 
     const display = {
@@ -1374,6 +1476,7 @@ async function testX402(sandbox = false) {
     };
     dom.x402Output.textContent = JSON.stringify(display, null, 2);
   } catch (err) {
+    dom.x402Output.textContent = '';
     dom.x402StatusLine.textContent = `Request failed: ${err?.message || 'network error'}`;
     if (sandbox) dom.x402StatusLine.dataset.x402Sandbox = 'error';
   } finally {
@@ -1399,10 +1502,14 @@ async function testMcpToolsList() {
       }),
     });
     const toolCount = Array.isArray(data?.result?.tools) ? data.result.tools.length : 0;
-    dom.mcpStatusLine.textContent = `HTTP ${status} · JSON-RPC 2.0 OK · ${toolCount} MCP Tools Ready`;
+    if (status !== 200 || data?.jsonrpc !== '2.0' || data?.error || !toolCount) {
+      throw Error(`No tool list returned (HTTP ${status})`);
+    }
+    dom.mcpStatusLine.textContent = `HTTP ${status} · ${toolCount} MCP tools`;
     dom.mcpStatusLine.dataset.mcpState = 'done';
     dom.mcpOutput.textContent = JSON.stringify(data, null, 2);
   } catch (err) {
+    dom.mcpOutput.textContent = '';
     dom.mcpStatusLine.textContent = `MCP call failed: ${err?.message || 'network error'}`;
     dom.mcpStatusLine.dataset.mcpState = 'error';
   } finally {
@@ -1491,9 +1598,12 @@ function bindEvents() {
     }
   });
   onWalletChange(() => {
+    state.selectionSeq++;
+    state.backCache.clear();
+    state.fadeCache.clear();
     renderWalletUI();
     const call = getSelectedCall();
-    if (call) renderActionRibbonForCall(call);
+    if (call) { renderActionRibbonForCall(call); renderDrawerSolana(call); }
   });
 
   // Run Live Cycle
@@ -1506,19 +1616,20 @@ function bindEvents() {
     const agentId = pill.dataset.agentId;
     if (state.focusedAgentId === agentId) {
       state.focusedAgentId = null;
-      state.selectedCallId = state.openCalls[0]?.id || state.calls[0]?.id || null;
+      selectCall(state.openCalls[0]?.id || state.calls[0]?.id);
     } else {
       state.focusedAgentId = agentId;
       const latestForAgent =
         state.openCalls.find((c) => c.agentId === agentId) ||
         state.calls.find((c) => c.agentId === agentId);
-      if (latestForAgent) state.selectedCallId = latestForAgent.id;
+      selectCall(latestForAgent?.id);
     }
     renderAll();
   });
 
   dom.btnClearFilter.addEventListener('click', () => {
     state.focusedAgentId = null;
+    selectCall(state.openCalls[0]?.id || state.calls[0]?.id);
     renderAll();
   });
 
@@ -1551,10 +1662,16 @@ function bindEvents() {
       }
     } else if (action === 'sign-back') {
       const backRes = state.backCache.get(call.id);
+      if (!canSign(call, backRes, 'back')) return showToast('Run a fresh simulation for this wallet.');
+      state.backCache.delete(call.id);
+      renderActionRibbonForCall(call);
       const res = await signAndSendVersionedTx(backRes?.swapTransaction, { chain: 'mainnet' });
       showToast(res.ok ? `Swap sent: ${shortenPubkey(res.signature || '')}` : res.error || 'Signing cancelled');
     } else if (action === 'sign-fade') {
       const fadeRes = state.fadeCache.get(call.id);
+      if (!canSign(call, fadeRes, 'fade')) return showToast('Rebuild this challenge for your wallet.');
+      state.fadeCache.delete(call.id);
+      renderActionRibbonForCall(call);
       const res = await signLegacyTx(fadeRes?.transaction || fadeRes?.unsignedTransaction, { chain: 'devnet' });
       showToast(res.ok ? 'Counter-Vow signed by wallet' : res.error || 'Signing cancelled');
     }
@@ -1589,7 +1706,7 @@ function bindEvents() {
     e.preventDefault();
     const cid = row.dataset.callId;
     if (cid) {
-      state.selectedCallId = cid;
+      selectCall(cid);
       renderAll();
       triggerStampAnimation();
     }
@@ -1599,7 +1716,7 @@ function bindEvents() {
     if (verifyBtn) {
       e.stopPropagation();
       const cid = verifyBtn.dataset.verifyCall;
-      state.selectedCallId = cid;
+      selectCall(cid);
       renderAll();
       openDrawer('proof', 1);
       return;
@@ -1608,7 +1725,7 @@ function bindEvents() {
     if (!row) return;
     const cid = row.dataset.callId;
     if (cid) {
-      state.selectedCallId = cid;
+      selectCall(cid);
       renderAll();
       triggerStampAnimation();
     }
